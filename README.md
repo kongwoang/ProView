@@ -1,34 +1,34 @@
 <p align="center">
-  <img src="apps/web/public/brand/proview-icon.png" width="80" alt="ProView">
-</p>
-
-<h1 align="center">ProView</h1>
-
-<p align="center">Course projects, peer review and grading in one workspace.</p>
-
-<p align="center">
-  <a href="https://github.com/kongwoang/ProView/actions/workflows/ci.yml?query=branch%3Afinal"><img src="https://github.com/kongwoang/ProView/actions/workflows/ci.yml/badge.svg?branch=final" alt="Build and tests"></a>
-  <a href="package.json"><img src="https://img.shields.io/badge/Node.js-24-417E38?logo=nodedotjs&amp;logoColor=white" alt="Node.js 24"></a>
-  <a href="apps/api/prisma/schema.prisma"><img src="https://img.shields.io/badge/PostgreSQL-17-336791?logo=postgresql&amp;logoColor=white" alt="PostgreSQL 17"></a>
+  <img src="docs/proview.webp" width="100%" alt="ProView — Peer review for course projects">
 </p>
 
 <p align="center">
-  <a href="#quick-start"><strong>Quick start</strong></a> ·
-  <a href="docs/architecture.md">Architecture</a> ·
-  <a href="docs/workflow.md">Workflow</a> ·
+  <a href="https://github.com/kongwoang/ProView/actions/workflows/ci.yml?query=branch%3Afinal"><img src="https://img.shields.io/github/actions/workflow/status/kongwoang/ProView/ci.yml?branch=final&amp;label=CI&amp;logo=githubactions&amp;logoColor=white&amp;labelColor=18284A" height="18" alt="Build and tests on final"></a>
+  <a href="package.json"><img src="https://img.shields.io/badge/Node-24-1565E8?logo=nodedotjs&amp;logoColor=white&amp;labelColor=18284A" height="18" alt="Node.js 24"></a>
+  <a href="apps/api/prisma/schema.prisma"><img src="https://img.shields.io/badge/Postgres-17-6840DD?logo=postgresql&amp;logoColor=white&amp;labelColor=18284A" height="18" alt="PostgreSQL 17"></a>
+</p>
+
+<p align="center">
+  <a href="#quick-start"><strong>Quick start</strong></a> &nbsp;·&nbsp;
+  <a href="docs/architecture.md">Architecture</a> &nbsp;·&nbsp;
   <a href="docs/api.openapi.json">API</a>
 </p>
 
-ProView helps instructors run project courses from the first proposal to the final grade. Every review and grade stays linked to the exact PDF version the team submitted.
+**ProView** helps instructors run project courses from proposal to final grade. Every review, author response and grade stays linked to the exact PDF the team submitted.
 
-- **Organize a course.** Import a roster, form project groups and set deadlines by stage.
-- **Submit work.** Upload revisions, compare version history and choose which PDF to submit.
-- **Run peer review.** Assign reviewers, resolve conflicts and collect comments or rubric scores. Teams can respond to each review in the project forum.
-- **Publish results.** Record similarity checks, grade against a rubric and share approved reports with later cohorts.
+| Stage           | Workflow                                                                        |
+| :-------------- | :------------------------------------------------------------------------------ |
+| **Setup**       | Instructors import a roster, form teams and set deadlines.                      |
+| **Submission**  | Teams upload drafts and choose which PDF version to submit.                     |
+| **Peer review** | Instructors check for conflicts and assign reviewers. Teams reply in the forum. |
+| **Grading**     | Instructors record similarity checks and publish rubric scores.                 |
+| **Archive**     | With the authors’ permission, instructors share reports with future classes.    |
 
 ## Quick start
 
-Use Node.js 24, pnpm 10.34.6 and Docker Compose for PostgreSQL. Run these commands in Bash or Zsh.
+Use **Node.js 24** (≥ 24.11), **pnpm 10.34.6** and **Docker Compose**. Run these commands in Bash or Zsh.
+
+### 1. Prepare the database
 
 ```sh
 git clone https://github.com/kongwoang/ProView.git
@@ -40,30 +40,42 @@ pnpm db:generate
 pnpm db:migrate
 ```
 
-Create the first administrator. Replace the email and display name, then enter a password of at least 12 characters when prompted.
+### 2. Create the first administrator
+
+Replace the email and display name, then enter a password of 12–256 characters when prompted.
 
 ```sh
 printf 'Administrator password: '
 read -rs ADMIN_PASSWORD
 printf '\n'
-ADMIN_USERNAME=admin ADMIN_EMAIL=admin@example.org ADMIN_DISPLAY_NAME="Course Admin" \
-  ADMIN_PASSWORD="$ADMIN_PASSWORD" pnpm admin:bootstrap
+ADMIN_USERNAME=admin ADMIN_EMAIL=admin@example.org \
+  ADMIN_DISPLAY_NAME="Course Admin" ADMIN_PASSWORD="$ADMIN_PASSWORD" \
+  pnpm admin:bootstrap
 unset ADMIN_PASSWORD
+```
+
+### 3. Start ProView
+
+```sh
 pnpm dev
 ```
 
-Sign in at [localhost:3000](http://localhost:3000) as `admin`. Create instructor and student accounts under **User Accounts**, then add a course to **Course Catalog**. An instructor can open the first offering and enroll students.
+Sign in at [localhost:3000](http://localhost:3000) as `admin`. Add instructors and students under **User Accounts**, then create a course in **Course Catalog**. An instructor can now open an offering and enroll students.
 
-## Development
+## Developer guide
 
-The [Next.js frontend](apps/web) calls the [NestJS API](apps/api) through `/api/v1`. [Prisma](apps/api/prisma/schema.prisma) maps the domain model to PostgreSQL. The API serves PDFs from private storage.
+The [Next.js frontend](apps/web) calls the [NestJS API](apps/api) at `/api/v1`. The API uses [Prisma](apps/api/prisma/schema.prisma) to store review history in PostgreSQL and serves PDFs from private storage.
 
 ```sh
 pnpm check       # Lint, type-check, test and build
-pnpm api:check   # Check the OpenAPI document and generated types
+pnpm api:check   # Verify OpenAPI and generated types
 ```
 
-[Local API docs](http://localhost:3001/api/docs) · [Permissions](docs/authorization.md) · [Testing](tests) · [Deployment](docs/architecture.md#deployment) · [Backups](docs/backup-recovery.md)
+| Topic       | Resources                                                                                                  |
+| :---------- | :--------------------------------------------------------------------------------------------------------- |
+| **Design**  | [Architecture](docs/architecture.md) · [Workflow](docs/workflow.md) · [Permissions](docs/authorization.md) |
+| **Code**    | [Local API docs](http://localhost:3001/api/docs) · [OpenAPI](docs/api.openapi.json) · [Testing](tests)     |
+| **Hosting** | [Deployment](docs/architecture.md#deployment) · [Backup and recovery](docs/backup-recovery.md)             |
 
 ## Attribution
 
