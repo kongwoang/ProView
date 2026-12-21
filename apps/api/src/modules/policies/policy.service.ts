@@ -77,7 +77,26 @@ export class PolicyService {
       : !!assignment.reviewerGroupId &&
           (await this.isGroupMember(actor, assignment.reviewerGroupId));
   }
-  async requireSubmissionView(actor: Actor, submissionId: string) {
+  /**
+   * Course-visible feedback: when a stage's audience is OFFERING_MEMBERS and the
+   * reviews of the current cycle were released, current members of the offering
+   * may read the submitted version, released reviews and finalized responses.
+   */
+  async isCourseReader(
+    actor: Actor,
+    submission: Awaited<ReturnType<PolicyService['submissionContext']>>,
+  ) {
+    if (submission.stage.feedbackAudience !== 'OFFERING_MEMBERS' || !submission.reviewsReleasedAt)
+      return false;
+    return !!(await this.db.courseMembership.findFirst({
+      where: { userId: actor.id, offeringId: submission.offeringId, endedAt: null },
+    }));
+  }
+  async requireSubmissionView(
+    actor: Actor,
+    submissionId: string,
+    options: { allowCourseReaders?: boolean } = {},
+  ) {
     const submission = await this.submissionContext(submissionId);
     if (
       (await this.isInstructor(actor, submission.offeringId)) ||
@@ -93,6 +112,8 @@ export class PolicyService {
     });
     for (const assignment of assignments)
       if (await this.canReviewAssignment(actor, assignment.id)) return submission;
+    if (options.allowCourseReaders && (await this.isCourseReader(actor, submission)))
+      return submission;
     throw new NotFoundException('Submission not found');
   }
   async requireVersionView(actor: Actor, versionId: string) {
@@ -118,6 +139,11 @@ export class PolicyService {
     });
     for (const assignment of assignments)
       if (await this.canReviewAssignment(actor, assignment.id)) return version;
+    // Course-visible feedback exposes only the exact submitted version.
+    if (version.submission.submittedVersionId === versionId) {
+      const submission = await this.submissionContext(version.submissionId);
+      if (await this.isCourseReader(actor, submission)) return version;
+    }
     // Administrator file access is a distinct privileged capability, audited by the file service.
     if (actor.role === 'ADMIN') return version;
     throw new NotFoundException('File not found');

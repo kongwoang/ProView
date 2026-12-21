@@ -22,6 +22,18 @@ export class ApproveArchiveDto {
   @IsUUID()
   submissionVersionId!: string;
   @IsOptional() @IsBoolean() allowDownload = false;
+  @ApiPropertyOptional({
+    type: String,
+    minLength: 5,
+    maxLength: 500,
+    description:
+      'How the author group granted permission for reference reuse. Required for a new approval.',
+  })
+  @IsOptional()
+  @IsString()
+  @MinLength(5)
+  @MaxLength(500)
+  permissionNote?: string;
 }
 export class RevokeArchiveDto {
   @ApiProperty({ type: String, minLength: 1, maxLength: 2000 })

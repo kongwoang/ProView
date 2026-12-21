@@ -1,0 +1,247 @@
+/* Adapted from OpenReview app/forum/Forum.module.scss and styles/utils/_constants.scss.
+ * Copyright OpenReview, AGPL-3.0-or-later. Scoped to ProView's course forum. */
+.or-forum {
+  color: #333;
+  overflow-wrap: anywhere;
+}
+.venue-link {
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.forum-paper {
+  padding: 1rem 0;
+}
+.paper-title {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+}
+.paper-title h1 {
+  font-size: clamp(1.6rem, 3vw, 2rem);
+  font-weight: 700;
+  line-height: 1.15;
+  color: #2c3a4a;
+}
+.paper-title button,
+.paper-meta button,
+.forum-nav button,
+.note-link {
+  background: transparent;
+  border: 0;
+  color: #3f6978;
+  font-weight: 600;
+}
+.paper-title button {
+  flex-shrink: 0;
+  white-space: nowrap;
+  border: 1px solid currentColor;
+  padding: 0.2rem 0.4rem;
+}
+.forum-paper .authors {
+  font-weight: 500;
+  color: #3f6978;
+}
+.paper-meta,
+.note-meta {
+  color: #616161;
+  font-size: 0.8rem;
+}
+.paper-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+.forum-paper p {
+  margin: 0.35rem 0;
+}
+.forum-paper p > strong,
+.note-content > strong,
+.note-content > p > strong:first-child,
+.forum-editor > strong,
+.reply-permissions dt {
+  color: #8c1b13;
+}
+.forum-nav,
+.forum-tools,
+.filter-row,
+.forum-note > header {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+.forum-nav {
+  justify-content: space-between;
+  border-bottom: 1px solid #ddd;
+}
+.forum-nav a {
+  background: #f7f6f4;
+  border: 1px solid #ddd;
+  border-bottom: 0;
+  padding: 0.45rem 1rem;
+  font-weight: 600;
+}
+.forum-controls,
+.forum-note {
+  background: #f7f6f4;
+  border: 1px solid #eee;
+  padding: 0.5rem;
+}
+.filter-row > * {
+  flex: 1;
+  min-width: 9rem;
+  max-width: 100%;
+  height: 32px;
+  border: 1px solid #ccc;
+  background: white;
+  border-radius: 3px;
+  padding: 0.2rem 0.55rem;
+}
+.forum-tools {
+  justify-content: space-between;
+  margin-top: 0.45rem;
+  color: #616161;
+  font-size: 0.8rem;
+}
+.forum-tools button,
+.forum-note > header > button,
+.write-preview button {
+  background: #fffdfa;
+  color: #3f6978;
+  border: 1px solid #b7c1c4;
+  padding: 0.2rem 0.45rem;
+  font-weight: 600;
+}
+.forum-tools [aria-pressed='true'] {
+  background: #3e6775;
+  color: white;
+}
+.forum-note {
+  margin: 1rem 0;
+  border-radius: 2px;
+  scroll-margin: 1rem;
+}
+.forum-note h3,
+.forum-editor h2 {
+  font-weight: 700;
+  color: #2c3a4a;
+  margin: 0;
+}
+.forum-note > header h3 {
+  font-size: 1.1rem;
+}
+.forum-note > header .note-link {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  font-size: 0.75rem;
+}
+.note-meta {
+  margin: 0.35rem 0;
+}
+.note-meta b {
+  background: #3e6775;
+  color: white;
+  border-radius: 2px;
+  padding: 0 0.25rem;
+}
+.note-content p {
+  margin: 0.25rem 0 0.65rem;
+}
+.note-content > p:last-child {
+  margin-bottom: 0;
+}
+.add-rebuttal {
+  text-align: right;
+  margin: 0.5rem 0;
+  font-size: 0.8rem;
+}
+.add-rebuttal .button {
+  background: #3e6775;
+  color: white;
+  border-color: #3e6775;
+}
+.author-note,
+.forum-editor {
+  background: #fffdfa;
+  border: 1px solid #eee;
+  padding: 0.65rem;
+  margin-top: 0.65rem;
+}
+.threaded .author-note {
+  margin-left: 1.4rem;
+  border-left: 3px solid #c4cdd1;
+}
+.forum-editor.form-stack {
+  gap: 0.4rem;
+}
+.forum-editor h2 {
+  font-size: 1.375rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid #ddd;
+}
+.forum-editor small {
+  color: #8c1b13;
+}
+.forum-editor p {
+  margin: 0;
+}
+.write-preview {
+  display: flex;
+  gap: 3px;
+}
+.write-preview button {
+  padding: 0.4rem 0.85rem;
+  background: #efece3;
+}
+.write-preview [aria-selected='true'] {
+  background: #fffdfa;
+}
+.forum-editor textarea,
+.markdown-pane {
+  width: min(100%, 56rem);
+  min-height: 15rem;
+  padding: 0.7rem;
+  border: 1px solid #78969f;
+  border-radius: 0;
+  background: #fffdfa;
+  overflow: auto;
+}
+.reply-permissions {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.6rem;
+  margin: 0.75rem 0;
+}
+.reply-permissions dt {
+  font-weight: 700;
+}
+.reply-permissions dd {
+  background: #edeae5;
+  margin: 0;
+  padding: 0.15rem 0.4rem;
+  justify-self: start;
+}
+.or-forum pre,
+.forum-editor pre,
+.or-forum .katex-display {
+  overflow-x: auto;
+  max-width: 100%;
+}
+@media (max-width: 600px) {
+  .filter-row > * {
+    flex-basis: 45%;
+    min-width: 0;
+  }
+  .threaded .author-note {
+    margin-left: 0.4rem;
+  }
+  .paper-title {
+    align-items: flex-start;
+  }
+  .forum-note > header h3 {
+    flex: 1;
+  }
+}

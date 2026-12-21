@@ -21,6 +21,17 @@ const reviewInclude = {
 } satisfies Prisma.ReviewInclude;
 type PresentedReview = Prisma.ReviewGetPayload<{ include: typeof reviewInclude }>;
 
+/**
+ * Comments-only peer feedback applies to student reviewer groups. Instructor
+ * reviewers keep the rubric because their scores are staff evidence.
+ */
+function commentsOnly(a: {
+  reviewerType: string;
+  submission: { stage: { peerFeedbackMode: string } };
+}) {
+  return a.reviewerType === 'GROUP' && a.submission.stage.peerFeedbackMode === 'COMMENTS_ONLY';
+}
+
 @Injectable()
 export class ReviewsService {
   constructor(
@@ -129,7 +140,7 @@ export class ReviewsService {
     owner: boolean,
   ) {
     const identity = staff || named || owner;
-    let label = `Reviewer ${review.assignment.aliasNumber}`;
+    let label = `Reviewer ${review.assignment.aliasCode ?? review.assignment.aliasNumber}`;
     if (identity) {
       label =
         review.assignment.reviewerGroup?.name ??
@@ -177,6 +188,9 @@ export class ReviewsService {
         reviewCycle: a.reviewCycle,
         projectTitle: a.submission.project.title,
         stageName: a.submission.stage.name,
+        peerFeedbackMode: a.submission.stage.peerFeedbackMode,
+        feedbackAudience: a.submission.stage.feedbackAudience,
+        commentsOnly: commentsOnly(a),
         deadline: a.review?.draftRevision?.correctionDeadline ?? a.submission.stage.reviewDeadline,
         timezone: a.submission.offering.timezone,
       },
@@ -210,9 +224,13 @@ export class ReviewsService {
   }
 
   async list(actor: Actor, submissionId: string) {
-    const s = await this.policy.requireSubmissionView(actor, submissionId);
+    const s = await this.policy.requireSubmissionView(actor, submissionId, {
+      allowCourseReaders: true,
+    });
     const staff = await this.policy.isInstructor(actor, s.offeringId);
-    const author = await this.policy.isGroupMember(actor, s.project.groupId);
+    const groupMember = await this.policy.isGroupMember(actor, s.project.groupId);
+    // A course reader sees exactly what the author group sees after release.
+    const author = groupMember || (!staff && (await this.policy.isCourseReader(actor, s)));
     const reviews = await this.db.review.findMany({
       where: { submissionId },
       include: reviewInclude,
@@ -238,6 +256,10 @@ export class ReviewsService {
 
   async save(actor: Actor, assignmentId: string, input: ReviewDraftDto) {
     const a = await this.assignment(actor, assignmentId, true);
+    if (commentsOnly(a) && (input.responses.length || input.recommendation))
+      throw new UnprocessableEntityException(
+        'This stage collects comments only; peer reviewers do not award scores',
+      );
     const criterionById = new Map(a.rubricRevision.criteria.map((c) => [c.id, c]));
     for (const response of input.responses) {
       const c = criterionById.get(response.criterionId);
@@ -384,21 +406,32 @@ export class ReviewsService {
           throw new ConflictException('Submission evidence is locked');
         if (!deadline || deadline <= new Date())
           throw new ConflictException('Review deadline passed');
-        for (const c of a.rubricRevision.criteria) {
-          const response = draft.responses.find((r) => r.criterionId === c.id);
-          if (c.required && !response)
-            throw new UnprocessableEntityException('Every required criterion needs a score');
-          if (
-            response &&
-            (Number(response.score) < Number(c.scoreMin) ||
-              Number(response.score) > Number(c.scoreMax) ||
-              (c.requireComment && !response.comment.trim()))
-          )
-            throw new UnprocessableEntityException('Criterion score or comment is incomplete');
-        }
-        if (a.rubricRevision.requireOverallComment && !draft.overallComment.trim())
+        if (commentsOnly(a)) {
+          if (![draft.strengths, draft.weaknesses, draft.overallComment].some((t) => t.trim()))
+            throw new UnprocessableEntityException(
+              'Write at least one comment: strengths, areas for improvement or overall comments',
+            );
+        } else
+          for (const c of a.rubricRevision.criteria) {
+            const response = draft.responses.find((r) => r.criterionId === c.id);
+            if (c.required && !response)
+              throw new UnprocessableEntityException('Every required criterion needs a score');
+            if (
+              response &&
+              (Number(response.score) < Number(c.scoreMin) ||
+                Number(response.score) > Number(c.scoreMax) ||
+                (c.requireComment && !response.comment.trim()))
+            )
+              throw new UnprocessableEntityException('Criterion score or comment is incomplete');
+          }
+        if (
+          !commentsOnly(a) &&
+          a.rubricRevision.requireOverallComment &&
+          !draft.overallComment.trim()
+        )
           throw new UnprocessableEntityException('Overall comments are required');
         if (
+          !commentsOnly(a) &&
           a.rubricRevision.requireRecommendation &&
           (!draft.recommendation ||
             !(a.rubricRevision.recommendationOptions as string[]).includes(draft.recommendation))

@@ -40,6 +40,10 @@ export class SubmissionsController {
   ) {
     return this.service.listOffering(actor, id, query);
   }
+  @Get('offerings/:id/released-feedback')
+  releasedFeedback(@CurrentActor() actor: Actor, @Param('id', ParseUUIDPipe) id: string) {
+    return this.service.releasedFeedback(actor, id);
+  }
   @Get('projects/mine') mine(@CurrentActor() actor: Actor) {
     return this.service.myProjects(actor);
   }
@@ -70,6 +74,8 @@ export class SubmissionsController {
       required: ['file'],
       properties: {
         file: { type: 'string', format: 'binary' },
+        paperByline: { type: 'string', maxLength: 1000 },
+        paperDetails: { type: 'string', maxLength: 20000 },
         changeNote: { type: 'string', maxLength: 4000 },
       },
     },
@@ -79,7 +85,7 @@ export class SubmissionsController {
       limits: {
         fileSize: Number(process.env.MAX_UPLOAD_BYTES || 20 * 1024 * 1024),
         files: 1,
-        fields: 1,
+        fields: 3,
       },
     }),
   )
@@ -89,7 +95,7 @@ export class SubmissionsController {
     @UploadedFile() file: Express.Multer.File,
     @Body() dto: UploadVersionDto,
   ) {
-    return this.service.upload(actor, id, file, dto.changeNote);
+    return this.service.upload(actor, id, file, dto.changeNote, dto.paperByline, dto.paperDetails);
   }
   @Post('submissions/:id/submit') submit(
     @CurrentActor() actor: Actor,

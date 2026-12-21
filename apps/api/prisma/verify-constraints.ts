@@ -10,7 +10,7 @@ async function main() {
   if (!['local', 'test'].includes(process.env.APP_ENV ?? ''))
     throw new Error('Constraint verification is restricted to local/test databases.');
   let passed = 0;
-  async function rejected(label: string, query: string) {
+  async function rejected(label: string, query: string, expected = /23514|23503|23505/) {
     await assert.rejects(
       db.$transaction(async (tx) => {
         await tx.$executeRawUnsafe(query);
@@ -19,7 +19,7 @@ async function main() {
       (error: unknown) =>
         error instanceof Error &&
         !error.message.startsWith('FAILED:') &&
-        /23514|23503|23505/.test(error.message),
+        expected.test(error.message),
       label,
     );
     passed += 1;
@@ -48,14 +48,21 @@ async function main() {
     'Published review immutable',
     `UPDATE "ReviewRevision" SET "overallComment" = 'rewritten' WHERE "status" = 'SUBMITTED'`,
   );
-  await rejected(
-    'Published review scores immutable',
-    `UPDATE "ReviewCriterionResponse" r SET score = 9 FROM "ReviewRevision" v WHERE r."reviewRevisionId" = v.id AND v.status = 'SUBMITTED'`,
-  );
-  await rejected(
-    'Draft criterion score in range',
-    `UPDATE "ReviewCriterionResponse" r SET score = 11 FROM "ReviewRevision" v WHERE r."reviewRevisionId" = v.id AND v.status = 'DRAFT'`,
-  );
+  // The seed uses comments-only reviews, so an UPDATE would match no scores.
+  // Try adding a score to each revision and check the specific database guard.
+  for (const [status, score, guard] of [
+    ['SUBMITTED', 9, /Published scores are immutable/],
+    ['DRAFT', 11, /Score outside criterion range/],
+  ] as const) {
+    await rejected(
+      `Review score guard for ${status}`,
+      `INSERT INTO "ReviewCriterionResponse" (id, "reviewRevisionId", "criterionId", "rubricRevisionId", score)
+       SELECT gen_random_uuid(), v.id, c.id, v."rubricRevisionId", ${score}
+       FROM "ReviewRevision" v JOIN "RubricCriterion" c ON c."rubricRevisionId" = v."rubricRevisionId"
+       WHERE v.status = '${status}' LIMIT 1`,
+      guard,
+    );
+  }
   await rejected(
     'Published grade immutable',
     `UPDATE "GradeRevision" SET overall = 9 WHERE status = 'PUBLISHED'`,

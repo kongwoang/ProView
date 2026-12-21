@@ -4,6 +4,7 @@ import {
   ConflictException,
   ForbiddenException,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { Actor } from '../../common/actor';
@@ -247,7 +248,13 @@ export class ArchiveService {
           },
           publications: {
             where: { revokedAt: null },
-            select: { id: true, submissionVersionId: true, allowDownload: true, approvedAt: true },
+            select: {
+              id: true,
+              submissionVersionId: true,
+              allowDownload: true,
+              approvedAt: true,
+              permissionNote: true,
+            },
           },
         },
       }),
@@ -317,6 +324,11 @@ export class ArchiveService {
         }
         return { ...same, allowDownload: input.allowDownload };
       }
+      const permissionNote = input.permissionNote?.trim();
+      if (!permissionNote || permissionNote.length < 5)
+        throw new UnprocessableEntityException(
+          "Record the author group's permission for reference reuse before approval",
+        );
       await tx.archivePublication.updateMany({
         where: { projectId: version.submission.projectId, revokedAt: null },
         data: {
@@ -332,11 +344,13 @@ export class ArchiveService {
           submissionVersionId: version.id,
           approvedById: actor.id,
           allowDownload: input.allowDownload,
+          permissionNote,
         },
       });
       await this.audit.record(tx, actor, 'ARCHIVE_APPROVED', 'ArchivePublication', publication.id, {
         submissionVersionId: version.id,
         allowDownload: input.allowDownload,
+        permissionNote,
       });
       return publication;
     });

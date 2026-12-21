@@ -19,39 +19,72 @@ export default function PaginationLinks({
     Math.max(currentPage - Math.floor(pageListLength / 2), 1),
     Math.max(pageCount - pageListLength + 1, 1),
   );
+  const pages: {
+    label: string;
+    name: string;
+    number: number;
+    extra?: string;
+    disabled?: boolean;
+  }[] = [
+    { label: '«', name: 'First', number: 1, extra: 'left-arrow', disabled: currentPage === 1 },
+    {
+      label: '‹',
+      name: 'Previous',
+      number: currentPage - 1,
+      extra: 'left-arrow',
+      disabled: currentPage === 1,
+    },
+    ...Array.from({ length: pageListLength }, (_, i) => ({
+      label: String(firstPage + i),
+      name: `Page ${firstPage + i}`,
+      number: firstPage + i,
+    })),
+    {
+      label: '›',
+      name: 'Next',
+      number: currentPage + 1,
+      extra: 'right-arrow',
+      disabled: currentPage === pageCount,
+    },
+    {
+      label: '»',
+      name: 'Last',
+      number: pageCount,
+      extra: 'right-arrow',
+      disabled: currentPage === pageCount,
+    },
+  ];
   return (
-    <nav className="pagination" aria-label="Page navigation">
-      <span className="muted">
-        Showing {(currentPage - 1) * itemsPerPage + 1}–
+    <nav className="pagination-container" aria-label="Page navigation">
+      <ul className="pagination">
+        {pages.map((page) => {
+          const active = page.number === currentPage && !page.extra;
+          return (
+            <li
+              key={page.name}
+              className={[page.extra, active ? 'active' : '', page.disabled ? 'disabled' : '']
+                .filter(Boolean)
+                .join(' ')}
+            >
+              <button
+                type="button"
+                aria-label={page.name}
+                aria-current={active ? 'page' : undefined}
+                disabled={page.disabled}
+                onClick={() => {
+                  if (!active) setCurrentPage(page.number);
+                }}
+              >
+                {page.label}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <span className="pagination-count">
+        Showing {(currentPage - 1) * itemsPerPage + 1}-
         {Math.min(currentPage * itemsPerPage, totalCount)} of {totalCount}
       </span>
-      <div className="button-row">
-        <button
-          className="button secondary"
-          disabled={currentPage === 1}
-          onClick={() => setCurrentPage(currentPage - 1)}
-        >
-          Previous
-        </button>
-        {Array.from({ length: pageListLength }, (_, i) => firstPage + i).map((page) => (
-          <button
-            key={page}
-            className={`button ${page === currentPage ? '' : 'secondary'}`}
-            aria-label={`Page ${page}`}
-            aria-current={page === currentPage ? 'page' : undefined}
-            onClick={() => setCurrentPage(page)}
-          >
-            {page}
-          </button>
-        ))}
-        <button
-          className="button secondary"
-          disabled={currentPage === pageCount}
-          onClick={() => setCurrentPage(currentPage + 1)}
-        >
-          Next
-        </button>
-      </div>
     </nav>
   );
 }

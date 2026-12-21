@@ -16,54 +16,200 @@ import {
   formText,
   formDate,
   AuthorizedPdf,
+  dueDateStatus,
 } from './shared';
+import Table from '@/components/upstream/Table';
+import { Icon } from '@/components/icon';
+import { useBanner } from '@/components/banner';
+import { ConferenceForum } from './conference-forum';
 import { SubmissionReviews } from './reviews';
 import { RebuttalPanel, DiscussionPanel } from './discussion';
 import { GradePanel } from './grades';
 
+/** Console layout adapted from OpenReview components/webfield/AuthorConsole.js, NoteSummary.js,
+ * components/Tabs.js and the console-table styles (AGPL-3.0-or-later). */
+function AuthorStages({ project }: { project: Project }) {
+  const detail = useResource<Project>('project', `/projects/${project.id}`);
+  const stages = detail.data ? (detail.data.stages ?? detail.data.offering.stages ?? []) : [];
+  if (detail.isPending) return <span className="text-muted small">Loading…</span>;
+  if (!stages.length) return <span className="text-muted">No submission stages</span>;
+  return (
+    <ul className="console-list">
+      {stages.map((stage) => {
+        const submission = (detail.data?.submissions ?? project.submissions).find(
+          (s) => s.stageId === stage.id,
+        );
+        return (
+          <li key={stage.id}>
+            <strong>{stage.name}:</strong>{' '}
+            {submission ? <StatusBadge status={submission.status} /> : <span>Not started</span>}
+            <br />
+            {submission ? (
+              <Link prefetch={false} href={`/submissions/${submission.id}`}>
+                {['UNDER_REVIEW', 'REBUTTAL_OPEN', 'REVIEW_COMPLETED', 'FINALIZED'].includes(
+                  submission.status,
+                )
+                  ? 'Read Reviews'
+                  : 'Open Submission'}
+              </Link>
+            ) : (
+              <Link prefetch={false} href={`/projects/${project.id}`}>
+                Start Submission
+              </Link>
+            )}
+            <span className="text-muted small">
+              {' '}
+              · Due {dateTime(stage.submissionDeadline, project.offering.timezone)}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function AuthorTasks({ projects }: { projects: Project[] }) {
+  return (
+    <>
+      {projects.map((project) => (
+        <AuthorProjectTasks key={project.id} project={project} />
+      ))}
+    </>
+  );
+}
+
+function AuthorProjectTasks({ project }: { project: Project }) {
+  const detail = useResource<Project>('project', `/projects/${project.id}`);
+  if (!detail.data) return null;
+  const tz = project.offering.timezone;
+  const tasks = (detail.data.stages ?? detail.data.offering.stages ?? []).flatMap((stage) => {
+    const submission = detail.data!.submissions.find((s) => s.stageId === stage.id);
+    const href = submission ? `/submissions/${submission.id}` : `/projects/${project.id}`;
+    return [
+      {
+        key: `${stage.id}:submission`,
+        title: `${stage.name} Submission`,
+        href,
+        due: stage.submissionDeadline,
+        completed: !!submission?.submittedVersionId,
+      },
+      ...(stage.allowRebuttal && stage.rebuttalDeadline
+        ? [
+            {
+              key: `${stage.id}:rebuttal`,
+              title: `${stage.name} Author Rebuttal`,
+              href: submission ? `/submissions/${submission.id}#discussion` : href,
+              due: stage.rebuttalDeadline,
+              completed: ['REVIEW_COMPLETED', 'FINALIZED'].includes(submission?.status ?? ''),
+            },
+          ]
+        : []),
+    ];
+  });
+  return (
+    <ul className="submissions-list task-list">
+      {tasks.map((task) => (
+        <li key={task.key} className={`note${task.completed ? ' completed' : ''}`}>
+          <h4>
+            <Link prefetch={false} href={task.href}>
+              {task.title}
+            </Link>
+            {task.completed ? (
+              <span className="completed-date">Completed</span>
+            ) : (
+              <span className={`duedate ${dueDateStatus(task.due)}`}>
+                Due: {dateTime(task.due, tz)}
+              </span>
+            )}
+          </h4>
+          <div className="parent-title">
+            <Icon name="share-alt" />
+            <span className="title">
+              <Link prefetch={false} href={`/projects/${project.id}`}>
+                {project.title}
+              </Link>
+            </span>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function ProjectsPage() {
   const query = useResource<PageResult<Project> | Project[]>('projects', '/projects/mine');
+  const [tab, setTab] = useState<'projects' | 'tasks'>('projects');
+  useBanner({ href: '/dashboard', name: 'Homepage', kind: 'back' });
   return (
     <>
       <PageHeader
-        title="My projects"
-        description="Follow each project from proposal to final submission."
+        title="Author Console"
+        description="Your course projects and submissions. Open a submission to upload a PDF, read released reviews and write your rebuttal."
       />
-      <QueryState query={query}>
-        {(data) =>
-          itemsOf(data).length ? (
-            <div className="cards-grid">
-              {itemsOf(data).map((project) => (
-                <article className="project-card" key={project.id}>
-                  <h3>
-                    <Link prefetch={false} href={`/projects/${project.id}`}>
-                      {project.title}
-                    </Link>
-                  </h3>
-                  <p className="meta">{project.group.name}</p>
-                  <p className="eyebrow">
-                    {project.offering.course.code} · {project.offering.semester}
-                  </p>
-                  <p className="muted small">{project.description}</p>
-                  <footer>
-                    <span className="muted small">
-                      {project.submissions?.length ?? 0} submission stages started
-                    </span>
-                    <Link prefetch={false} className="link-arrow" href={`/projects/${project.id}`}>
-                      Open project →
-                    </Link>
-                  </footer>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <EmptyState
-              title="Your next project starts here"
-              description="Your instructor will assign you to a project group. Your projects will then appear in this space."
-            />
-          )
-        }
-      </QueryState>
+      <div className="tabs" role="tablist" aria-label="Author console">
+        <button
+          role="tab"
+          aria-selected={tab === 'projects'}
+          className={`tab ${tab === 'projects' ? 'active' : ''}`}
+          onClick={() => setTab('projects')}
+        >
+          Your Projects
+        </button>
+        <button
+          role="tab"
+          aria-selected={tab === 'tasks'}
+          className={`tab ${tab === 'tasks' ? 'active' : ''}`}
+          onClick={() => setTab('tasks')}
+        >
+          Author Tasks
+        </button>
+      </div>
+      <div className="tab-pane" role="tabpanel">
+        <QueryState query={query}>
+          {(data) => {
+            const projects = itemsOf(data);
+            if (!projects.length)
+              return <p className="empty-message">No projects to display at this time</p>;
+            if (tab === 'tasks') return <AuthorTasks projects={projects} />;
+            return (
+              <Table
+                caption="Your projects"
+                className="console-table"
+                headings={[
+                  { id: 'number', content: '#', width: '55px' },
+                  { id: 'summary', content: 'Project Summary', width: '40%' },
+                  { id: 'stages', content: 'Submissions' },
+                ]}
+              >
+                {projects.map((project, index) => (
+                  <tr key={project.id}>
+                    <td>
+                      <strong className="note-number">{index + 1}</strong>
+                    </td>
+                    <td>
+                      <div className="note console-summary">
+                        <h4>
+                          <Link prefetch={false} href={`/projects/${project.id}`}>
+                            {project.title}
+                          </Link>
+                        </h4>
+                        <div className="note-authors">{project.group.name}</div>
+                        <p className="text-muted">
+                          {project.offering.course.code} · {project.offering.semester}{' '}
+                          {project.offering.academicYear}
+                        </p>
+                      </div>
+                    </td>
+                    <td>
+                      <AuthorStages project={project} />
+                    </td>
+                  </tr>
+                ))}
+              </Table>
+            );
+          }}
+        </QueryState>
+      </div>
     </>
   );
 }
@@ -72,37 +218,64 @@ export function ProjectPage({ id }: { id: string }) {
   const { api, user } = useSession();
   const action = useAction();
   const query = useResource<Project>('project', `/projects/${id}`);
+  useBanner(
+    query.data
+      ? { href: `/offerings/${query.data.offering.id}`, name: query.data.offering.course.title }
+      : null,
+  );
   return (
     <QueryState query={query}>
       {(project) => (
         <>
-          <PageHeader
-            eyebrow={`${project.offering.course.code} · ${project.group.name}`}
-            title={project.title}
-            description={project.description}
-            actions={
-              <Link
-                prefetch={false}
-                className="button secondary"
-                href={`/offerings/${project.offering.id}`}
-              >
-                Course space ↗
-              </Link>
-            }
-          />
+          <header className="page-header venue-header" id="header">
+            <div>
+              <h1>{project.title}</h1>
+              <h3>{project.group.name}</h3>
+              <h4>
+                <span>
+                  <Icon name="globe" />
+                  {project.offering.course.code} · {project.offering.semester}
+                </span>
+                <span>
+                  <Icon name="user" />
+                  {(() => {
+                    const count = project.group.members.filter((m) => !m.leftAt).length;
+                    return `${count} team ${count === 1 ? 'member' : 'members'}`;
+                  })()}
+                </span>
+              </h4>
+              {project.description && (
+                <div className="description">
+                  <p>{project.description}</p>
+                </div>
+              )}
+            </div>
+          </header>
           {action.feedback}
           <div className="content-grid">
             <Section title="Submission milestones">
               {(project.stages ?? project.offering.stages).map((stage) => {
                 const submission = project.submissions.find((s) => s.stageId === stage.id);
                 return (
-                  <div className="list-row" key={stage.id}>
+                  <div className="list-row note" key={stage.id}>
                     <div className="row-content">
                       <h3>{stage.name}</h3>
-                      <p className="muted">
-                        Due {dateTime(stage.submissionDeadline, project.offering.timezone)}
-                      </p>
-                      {submission && <StatusBadge status={submission.status} />}
+                      <ul className="note-meta-info">
+                        <li>
+                          <span
+                            className={`duedate ${submission?.submittedVersionId ? '' : dueDateStatus(stage.submissionDeadline)}`}
+                          >
+                            Due: {dateTime(stage.submissionDeadline, project.offering.timezone)}
+                          </span>
+                        </li>
+                        {stage.allowReviews && <li>Peer review</li>}
+                        {stage.allowRebuttal && <li>Author rebuttal</li>}
+                        {submission && (
+                          <li>
+                            <StatusBadge status={submission.status} />
+                          </li>
+                        )}
+                      </ul>
                     </div>
                     {submission ? (
                       <Link
@@ -165,11 +338,20 @@ export function ProjectPage({ id }: { id: string }) {
   );
 }
 
-export function SubmissionPage({ id }: { id: string }) {
+export function SubmissionPage({ id, showGrade = false }: { id: string; showGrade?: boolean }) {
   const { api, user } = useSession();
   const action = useAction();
   const query = useResource<Submission>('submission', `/submissions/${id}`);
-  const [tab, setTab] = useState('Document');
+  useBanner(
+    query.data
+      ? {
+          href: `/offerings/${query.data.offering.id}`,
+          name: `${query.data.offering.course.code} ${query.data.offering.semester}`,
+        }
+      : null,
+  );
+  const [tab, setTab] = useState(api.demo && showGrade ? 'Grade' : 'Document');
+  const [workspace, setWorkspace] = useState(api.demo && showGrade);
   const [selectedId, setSelectedId] = useState('');
   const [showUpload, setShowUpload] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -198,46 +380,80 @@ export function SubmissionPage({ id }: { id: string }) {
         const selected = submission.versions.find((v) => v.id === currentId);
         const can = (actionName: string) => submission.allowedActions.includes(actionName);
         const staff = user?.role === 'INSTRUCTOR' || user?.role === 'ADMIN';
+        const courseReader = submission.viewerContext === 'COURSE_READER';
+        if (submission.stage.perReviewRebuttal && !workspace)
+          return (
+            <ConferenceForum
+              submission={submission}
+              openWorkspace={(name) => {
+                setTab(name);
+                setWorkspace(true);
+              }}
+            />
+          );
         return (
           <>
-            <PageHeader
-              eyebrow={`${submission.offering.course.code} · ${submission.stage.name}`}
-              title={submission.project.title}
-              description={`${submission.project.group?.name ?? submission.group?.name ?? ''} · Submission deadline ${dateTime(submission.stage.submissionDeadline, submission.offering.timezone)}`}
-              actions={
-                <>
+            <div className="or-forum">
+              {submission.stage.perReviewRebuttal && (
+                <button className="text-button venue-link" onClick={() => setWorkspace(false)}>
+                  ← Return to forum
+                </button>
+              )}
+              <article className="forum-paper">
+                <div className="paper-title">
+                  <h1>{submission.project.title}</h1>
+                  {submission.versions.length > 0 && (
+                    <button onClick={() => setTab('Document')} aria-label="Open submission PDF">
+                      PDF
+                    </button>
+                  )}
+                </div>
+                <h3 className="authors">
+                  {(submission.project.group ?? submission.group)?.name ?? 'Project team'}
+                </h3>
+                <div className="paper-meta">
+                  <span>
+                    {submission.submittedAt
+                      ? dateTime(submission.submittedAt, submission.offering.timezone)
+                      : 'Not submitted'}
+                  </span>
+                  <span>
+                    {submission.offering.course.code} {submission.offering.semester} ·{' '}
+                    {submission.stage.name}
+                  </span>
                   <StatusBadge status={submission.status} />
+                  <button onClick={() => setTab('Version history')}>Revisions</button>
                   {can('UPLOAD_VERSION') && (
-                    <button className="button" onClick={() => setShowUpload(!showUpload)}>
+                    <button className="button small" onClick={() => setShowUpload(!showUpload)}>
                       ↑ Upload revision
                     </button>
                   )}
-                </>
-              }
-            />
-            <div className="detail-meta">
-              <span>
-                Current submitted version:{' '}
-                <strong>
+                </div>
+                <p>
+                  <strong>Submission deadline:</strong>{' '}
+                  {dateTime(submission.stage.submissionDeadline, submission.offering.timezone)}
+                </p>
+                <p>
+                  <strong>Current submitted version:</strong>{' '}
                   {submission.versions.find((v) => v.id === submission.submittedVersionId)
                     ?.versionNumber ?? 'None'}
-                </strong>
-              </span>
-              <span>
-                Latest draft:{' '}
-                <strong>
+                  {' · '}
+                  <strong>Latest draft:</strong>{' '}
                   {submission.versions.find((v) => v.id === submission.latestDraftVersionId)
                     ?.versionNumber ?? 'None'}
-                </strong>
-              </span>
-              <span>
-                Submitted {dateTime(submission.submittedAt, submission.offering.timezone)}
-              </span>
-              {submission.reopenUntil && (
-                <span>
-                  Reopened until {dateTime(submission.reopenUntil, submission.offering.timezone)}
-                </span>
-              )}
+                </p>
+                {submission.reopenUntil && (
+                  <p>
+                    <strong>Reopened until:</strong>{' '}
+                    {dateTime(submission.reopenUntil, submission.offering.timezone)}
+                  </p>
+                )}
+                {submission.project.description && (
+                  <p>
+                    <strong>Abstract:</strong> {submission.project.description}
+                  </p>
+                )}
+              </article>
             </div>
             {action.feedback}
             {showUpload && (
@@ -278,9 +494,7 @@ export function SubmissionPage({ id }: { id: string }) {
                 'Document',
                 'Reviews',
                 ...(submission.stage.allowRebuttal ? ['Rebuttal'] : []),
-                'Discussion',
-                'Grade',
-                'Version history',
+                ...(courseReader ? [] : ['Discussion', 'Grade', 'Version history']),
               ].map((name) => (
                 <button
                   key={name}

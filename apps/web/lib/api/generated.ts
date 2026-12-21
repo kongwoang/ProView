@@ -768,6 +768,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/offerings/{id}/released-feedback': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['SubmissionsController_releasedFeedback'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/projects/mine': {
     parameters: {
       query?: never;
@@ -1136,6 +1152,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/submissions/{id}/rebuttal/reviews/{reviewId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations['ReviewsController_reply'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/rebuttals/{id}/finalize': {
     parameters: {
       query?: never;
@@ -1306,6 +1338,8 @@ export interface components {
     ApproveArchiveDto: {
       /** Format: uuid */
       submissionVersionId: string;
+      /** @description How the author group granted permission for reference reuse. Required for a new approval. */
+      permissionNote?: string;
     };
     RevokeArchiveDto: {
       reason: string;
@@ -1389,6 +1423,7 @@ export interface components {
       requireOverallComment?: boolean;
     };
     StageDto: {
+      perReviewRebuttal?: boolean;
       name: string;
       sequence: number;
       /** Format: uuid */
@@ -1405,8 +1440,19 @@ export interface components {
       allowRebuttal: boolean;
       requireSimilarityCheck: boolean;
       peerReviewCount: number;
+      /**
+       * @default COMMENTS_ONLY
+       * @enum {string}
+       */
+      peerFeedbackMode: 'COMMENTS_ONLY' | 'RUBRIC_SCORED';
+      /**
+       * @default AUTHOR_GROUP
+       * @enum {string}
+       */
+      feedbackAudience: 'AUTHOR_GROUP' | 'OFFERING_MEMBERS';
     };
     StagePatchDto: {
+      perReviewRebuttal?: boolean;
       name: string;
       sequence: number;
       /** Format: uuid */
@@ -1423,6 +1469,16 @@ export interface components {
       allowRebuttal: boolean;
       requireSimilarityCheck: boolean;
       peerReviewCount: number;
+      /**
+       * @default COMMENTS_ONLY
+       * @enum {string}
+       */
+      peerFeedbackMode: 'COMMENTS_ONLY' | 'RUBRIC_SCORED';
+      /**
+       * @default AUTHOR_GROUP
+       * @enum {string}
+       */
+      feedbackAudience: 'AUTHOR_GROUP' | 'OFFERING_MEMBERS';
       revision: number;
     };
     CreateSubmissionDto: {
@@ -1444,6 +1500,7 @@ export interface components {
       until: string;
     };
     ManualAssignmentDto: {
+      aliasCode?: string;
       /** Format: uuid */
       submissionId: string;
       /** @enum {string} */
@@ -1493,6 +1550,10 @@ export interface components {
       reason?: string;
       /** Format: date-time */
       rebuttalDeadline?: string;
+    };
+    ReviewReplyDto: {
+      revision: number;
+      content: string;
     };
     RebuttalResponseDto: {
       /** Format: uuid */
@@ -7629,6 +7690,106 @@ export interface operations {
       };
     };
   };
+  SubmissionsController_releasedFeedback: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Structured error (when applicable to this operation) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiErrorDto'];
+        };
+      };
+      /** @description Structured error (when applicable to this operation) */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiErrorDto'];
+        };
+      };
+      /** @description Structured error (when applicable to this operation) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiErrorDto'];
+        };
+      };
+      /** @description Structured error (when applicable to this operation) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiErrorDto'];
+        };
+      };
+      /** @description Structured error (when applicable to this operation) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiErrorDto'];
+        };
+      };
+      /** @description Structured error (when applicable to this operation) */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiErrorDto'];
+        };
+      };
+      /** @description Structured error (when applicable to this operation) */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiErrorDto'];
+        };
+      };
+      /** @description Structured error (when applicable to this operation) */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiErrorDto'];
+        };
+      };
+      /** @description Structured error (when applicable to this operation) */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiErrorDto'];
+        };
+      };
+    };
+  };
   SubmissionsController_mine: {
     parameters: {
       query?: never;
@@ -8045,6 +8206,8 @@ export interface operations {
         'multipart/form-data': {
           /** Format: binary */
           file: string;
+          paperByline?: string;
+          paperDetails?: string;
           changeNote?: string;
         };
       };
@@ -10221,6 +10384,111 @@ export interface operations {
     requestBody: {
       content: {
         'application/json': components['schemas']['RebuttalDraftDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Structured error (when applicable to this operation) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiErrorDto'];
+        };
+      };
+      /** @description Structured error (when applicable to this operation) */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiErrorDto'];
+        };
+      };
+      /** @description Structured error (when applicable to this operation) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiErrorDto'];
+        };
+      };
+      /** @description Structured error (when applicable to this operation) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiErrorDto'];
+        };
+      };
+      /** @description Structured error (when applicable to this operation) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiErrorDto'];
+        };
+      };
+      /** @description Structured error (when applicable to this operation) */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiErrorDto'];
+        };
+      };
+      /** @description Structured error (when applicable to this operation) */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiErrorDto'];
+        };
+      };
+      /** @description Structured error (when applicable to this operation) */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiErrorDto'];
+        };
+      };
+      /** @description Structured error (when applicable to this operation) */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiErrorDto'];
+        };
+      };
+    };
+  };
+  ReviewsController_reply: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        reviewId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReviewReplyDto'];
       };
     };
     responses: {

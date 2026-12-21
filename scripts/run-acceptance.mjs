@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
 if (process.env.APP_ENV === 'production')
   throw new Error('Acceptance tests must never run against production.');
 const selected = process.env.ACCEPTANCE_SUITE;
-if (selected && !['courses', 'grading', 'reviews', 'browser'].includes(selected))
+if (selected && !['courses', 'grading', 'feedback', 'reviews', 'browser'].includes(selected))
   throw new Error('Invalid ACCEPTANCE_SUITE');
 const host = 'http://127.0.0.1:3001';
 try {
@@ -82,6 +82,9 @@ await withApi('courses', () =>
 );
 await withApi('grading', () =>
   execute(process.execPath, ['scripts/acceptance-auth-grading-archive.mjs']),
+);
+await withApi('feedback', () =>
+  execute(process.execPath, ['scripts/acceptance-peer-feedback.mjs']),
 );
 await withApi('reviews', () =>
   execute(

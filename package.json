@@ -34,6 +34,7 @@
     "test:acceptance": "node scripts/run-acceptance.mjs",
     "test:e2e": "playwright test",
     "test:acceptance:grading": "node scripts/acceptance-auth-grading-archive.mjs",
+    "test:acceptance:feedback": "node scripts/acceptance-peer-feedback.mjs",
     "start:web": "node scripts/start-web.mjs",
     "admin:bootstrap": "pnpm --filter @proview/api exec node scripts/bootstrap-admin.cjs"
   },

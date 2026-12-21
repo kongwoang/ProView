@@ -5,6 +5,8 @@ COPY . .
 RUN pnpm install --frozen-lockfile
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PROVIEW_API_INTERNAL_URL=http://api:3001
+ARG NEXT_PUBLIC_CLASSROOM_DEMO=false
+ENV NEXT_PUBLIC_CLASSROOM_DEMO=$NEXT_PUBLIC_CLASSROOM_DEMO
 RUN pnpm --filter @proview/web build
 
 FROM node:24.21.0-bookworm-slim AS runner

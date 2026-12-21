@@ -15,6 +15,7 @@ import {
   ReleaseDto,
   ReopenRebuttalDto,
   ReviewDraftDto,
+  ReviewReplyDto,
   RevisionDto,
 } from './reviews.dto';
 
@@ -132,6 +133,15 @@ export class ReviewsController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.rebuttals.get(a, id);
+  }
+  @Put('submissions/:id/rebuttal/reviews/:reviewId')
+  reply(
+    @CurrentActor() actor: Actor,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('reviewId', ParseUUIDPipe) reviewId: string,
+    @Body() input: ReviewReplyDto,
+  ) {
+    return this.rebuttals.reply(actor, id, reviewId, input);
   }
   @Put('submissions/:id/rebuttal') saveRebuttal(
     @CurrentActor() a: Actor,

@@ -46,3 +46,12 @@ export function dateInputToIso(value: string, timeZone = browserZone()) {
     );
   return new Date([...candidates][0]!).toISOString();
 }
+
+/** OpenReview task colouring: past due is `expired`, due within three days is `warning`. */
+export function dueDateStatus(value: string | null | undefined, now = Date.now()) {
+  if (!value) return '';
+  const diff = now - Date.parse(value);
+  if (diff > 0) return 'expired';
+  if (diff > -3 * 86_400_000) return 'warning';
+  return '';
+}

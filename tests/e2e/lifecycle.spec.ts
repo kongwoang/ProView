@@ -29,15 +29,17 @@ async function actor(browser: Browser, username: string, origin: string) {
   const session = await action(page, '/auth/login', 'POST', () =>
     page.getByRole('button', { name: 'Login to ProView', exact: true }).click(),
   );
-  await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Your Active Consoles', exact: true }),
+  ).toBeVisible();
   return { page, context, token: session.accessToken as string };
 }
+// Consoles are reached from the homepage, as on OpenReview.
 async function nav(page: Page, path: string) {
   await page.bringToFront();
-  await page
-    .getByRole('navigation', { name: 'Main navigation' })
-    .locator(`a[href="${path}"]`)
-    .click();
+  if (new URL(page.url()).pathname !== '/dashboard')
+    await page.getByRole('link', { name: 'ProView home', exact: true }).click();
+  await page.locator(`#active-consoles a[href="${path}"]`).click();
   await expect(page).toHaveURL((url) => url.pathname === path, { timeout: 30_000 });
 }
 async function offering(page: Page, id: string, semester: string) {
@@ -183,6 +185,10 @@ test('@lifecycle instructor setup → proposal versions → assignment/COI → a
       await p.getByLabel('Submission deadline', { exact: true }).fill(localDate(2));
       await p.getByLabel('Review deadline', { exact: true }).fill(localDate(3));
       await p.getByLabel('Rebuttal deadline', { exact: true }).fill(localDate(4));
+      // New offerings default to comments-only peer feedback (no student scores).
+      await expect(p.getByLabel('Peer feedback mode', { exact: true })).toHaveValue(
+        'COMMENTS_ONLY',
+      );
       if (stage === 'Final Report') {
         await p.getByLabel('Enable reviews', { exact: true }).uncheck();
         await p.getByLabel('Enable rebuttal', { exact: true }).uncheck();
@@ -285,7 +291,7 @@ test('@lifecycle instructor setup → proposal versions → assignment/COI → a
     await conflicted
       .getByRole('row')
       .filter({ hasText: titles[0] })
-      .getByRole('link', { name: /Open review/ })
+      .getByRole('link', { name: /Official Review/ })
       .click();
     await conflicted
       .getByRole('button', { name: 'Declare conflict of interest', exact: true })
@@ -325,8 +331,10 @@ test('@lifecycle instructor setup → proposal versions → assignment/COI → a
     await peer
       .getByRole('row')
       .filter({ hasText: titles[0] })
-      .getByRole('link', { name: /Open review/ })
+      .getByRole('link', { name: /Official Review/ })
       .click();
+    await expect(peer.locator('.comments-only-guidance')).toBeVisible();
+    await expect(peer.locator('input[name^="score-"]')).toHaveCount(0);
     await submitReview(peer, 'Peer feedback from an anonymous reviewer.');
     await nav(p, '/review-management');
     await p.reload();
@@ -422,11 +430,15 @@ test('@lifecycle instructor setup → proposal versions → assignment/COI → a
     );
     await nav(p, '/archive');
     await p.getByLabel('Search archive').fill(titles[0]);
-    await p
+    const finalRow = p
       .locator('.list-row')
-      .filter({ has: p.getByRole('link', { name: 'Final Report', exact: true }) })
-      .getByRole('button', { name: 'Approve reference', exact: true })
-      .click();
+      .filter({ has: p.getByRole('link', { name: 'Final Report', exact: true }) });
+    await finalRow.getByRole('button', { name: 'Approve reference', exact: true }).click();
+    // Approval records the author group's permission for reference reuse (UC-23).
+    await finalRow
+      .getByLabel('Author group permission', { exact: true })
+      .fill('All team members agreed in writing during the final presentation.');
+    await finalRow.getByRole('button', { name: 'Publish reference', exact: true }).click();
     await expect(p.getByText('Reference report published.', { exact: true })).toBeVisible();
     // Copy only configuration to a later cohort, then enroll a different student.
     await nav(p, '/courses');

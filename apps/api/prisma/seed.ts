@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { copyFile, mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { config } from 'dotenv';
+import { classroomReview, enrichClassroom } from './classroom';
 
 config({ path: path.resolve(__dirname, '../../../.env'), quiet: true });
 
@@ -14,6 +15,7 @@ export function demoId(label: string): string {
   return `${digest.slice(0, 8)}-${digest.slice(8, 12)}-4${digest.slice(13, 16)}-a${digest.slice(17, 20)}-${digest.slice(20, 32)}`;
 }
 
+const classroom = process.env.CLASSROOM_FIXTURES === 'true';
 const db = new PrismaClient();
 const day = 86_400_000;
 const base = new Date(process.env.DEMO_SEED_DATE ?? new Date().toISOString());
@@ -26,6 +28,14 @@ async function main() {
       'Demo seed requires APP_ENV=local or test and explicit SEED_DEMO=true. Production is forbidden.',
     );
   }
+  if (
+    classroom &&
+    (process.env.APP_ENV !== 'test' ||
+      !/^\/pv_demo_[0-9]+$/.test(new URL(process.env.DATABASE_URL!).pathname) ||
+      process.env.STORAGE_DRIVER !== 'local' ||
+      !process.env.DEMO_PASSWORD)
+  )
+    throw new Error('Classroom data requires a dedicated temporary database and file store.');
   if (!Number.isFinite(base.getTime())) throw new Error('DEMO_SEED_DATE must be an ISO date');
   if (await db.auditLog.findUnique({ where: { id: id('seed-complete') } })) {
     console.log('ProView demo already seeded; existing data and passwords were preserved.');
@@ -35,6 +45,10 @@ async function main() {
     type: argon2id,
   });
   const assetPath = path.join(__dirname, 'assets/demo-report.pdf');
+  const classroomPath = path.join(__dirname, 'assets/classroom');
+  const projects: Record<string, { title: string; summary: string }[]> = classroom
+    ? JSON.parse(await readFile(path.join(classroomPath, 'projects.json'), 'utf8'))
+    : {};
   const pdf = await readFile(assetPath);
   const sha256 = createHash('sha256').update(pdf).digest('hex');
   const s3 =
@@ -77,7 +91,7 @@ async function main() {
           {
             id: id('admin'),
             email: 'admin@proview.local',
-            username: 'admin',
+            username: classroom ? 'demo.admin' : 'admin',
             displayName: 'Demo Administrator',
             role: 'ADMIN',
             passwordHash,
@@ -85,7 +99,7 @@ async function main() {
           {
             id: id('instructor'),
             email: 'instructor@proview.local',
-            username: 'instructor',
+            username: classroom ? 'demo.teacher' : 'instructor',
             displayName: 'Dr. Minh Nguyen',
             role: 'INSTRUCTOR',
             passwordHash,
@@ -93,7 +107,12 @@ async function main() {
           ...Array.from({ length: 12 }, (_, i) => ({
             id: id(`student${i + 1}`),
             email: `student${i + 1}@proview.local`,
-            username: `student${i + 1}`,
+            username:
+              classroom && i === 0
+                ? 'demo.author'
+                : classroom && i === 9
+                  ? 'demo.reviewer'
+                  : `student${i + 1}`,
             displayName: [
               'An Nguyen',
               'Binh Tran',
@@ -113,29 +132,83 @@ async function main() {
           })),
         ],
       });
-      await tx.course.create({
-        data: {
-          id: id('course'),
-          code: 'IT3120E',
-          title: 'Systems Analysis and Design',
-          description: 'Course project submission and peer review.',
-        },
+      await tx.course.createMany({
+        data: [
+          {
+            id: id('course'),
+            code: 'IT3120E',
+            title: 'Systems Analysis and Design',
+            description: 'Course project submission and peer review.',
+          },
+          ...(classroom
+            ? [
+                {
+                  id: id('deep-learning-course'),
+                  code: 'IT3320E',
+                  title: 'Introduction to Deep Learning',
+                  description: 'Foundations and practical applications of deep learning.',
+                },
+                {
+                  id: id('project-ii-course'),
+                  code: 'IT3940E',
+                  title: 'Project II',
+                  description: 'Plan, implement and evaluate an information technology project.',
+                },
+                {
+                  id: id('information-security-course'),
+                  code: 'IT4010E',
+                  title: 'Introduction to Information Security',
+                  description: 'Core principles for protecting information systems and data.',
+                },
+                {
+                  id: id('database-course'),
+                  code: 'IT4043E',
+                  title: 'Big Data Storage and Processing',
+                  description:
+                    'Design storage and processing workflows for large-scale data systems.',
+                },
+                {
+                  id: id('business-analytics-course'),
+                  code: 'IT4063E',
+                  title: 'Introduction to Business Analytics',
+                  description: 'Use data, models and visualisation to support business decisions.',
+                },
+                {
+                  id: id('data-science-course'),
+                  code: 'IT4142E',
+                  title: 'Introduction to Data Science',
+                  description: 'Explore, analyse and communicate insights from data.',
+                },
+                {
+                  id: id('web-course'),
+                  code: 'IT4868E',
+                  title: 'Web Mining',
+                  description: 'Discover useful patterns and knowledge from web data.',
+                },
+              ]
+            : []),
+        ],
       });
-      for (const cohort of ['active', 'past', 'later'] as const) {
+      for (const cohort of classroom
+        ? ['active', 'past', 'database', 'web']
+        : ['active', 'past', 'later']) {
         const offset = cohort === 'past' ? -365 : cohort === 'later' ? 180 : 0;
         await tx.courseOffering.create({
           data: {
             id: id(`${cohort}-offering`),
-            courseId: id('course'),
-            semester:
-              cohort === 'past'
+            courseId: id(['database', 'web'].includes(cohort) ? cohort + '-course' : 'course'),
+            semester: classroom
+              ? cohort === 'past'
+                ? 'Previous semester'
+                : 'Current semester'
+              : cohort === 'past'
                 ? 'Past cohort'
                 : cohort === 'later'
                   ? 'Later cohort'
                   : 'Current cohort',
             academicYear: String(base.getUTCFullYear() + (cohort === 'past' ? -1 : 0)),
-            termStartAt: at(offset - 30),
-            termEndAt: at(offset + 90),
+            termStartAt: at(offset - (cohort === 'active' && classroom ? 29 : 30)),
+            termEndAt: at(offset + (classroom && cohort === 'past' ? 120 : 90)),
             status: cohort === 'past' ? 'CLOSED' : 'ACTIVE',
             anonymityMode: 'ANONYMOUS_TO_AUTHORS',
           },
@@ -203,6 +276,7 @@ async function main() {
           [1, 'Proposal'],
           [2, 'Final Report'],
         ] as const) {
+          const finalReview = classroom && cohort === 'database' && n === 2;
           await tx.submissionStage.create({
             data: {
               id: id(`${cohort}-stage-${n}`),
@@ -211,17 +285,26 @@ async function main() {
               name,
               sequence: n,
               openAt: at(offset - 20),
-              submissionDeadline: at(offset + 7),
-              reviewDeadline: n === 1 ? at(offset + 14) : null,
-              rebuttalDeadline: n === 1 ? at(offset + 21) : null,
-              allowReviews: n === 1,
-              allowRebuttal: n === 1,
-              peerReviewCount: n === 1 ? 2 : 0,
+              submissionDeadline: at(
+                offset +
+                  (finalReview ? -1.9 : classroom ? (n === 2 ? 35 : cohort === 'web' ? 5 : 7) : 7),
+              ),
+              perReviewRebuttal: classroom && cohort === 'active' && n === 1,
+              reviewDeadline: finalReview ? at(-1.6) : n === 1 ? at(offset + 14) : null,
+              rebuttalDeadline: finalReview ? at(-1.1) : n === 1 ? at(offset + 21) : null,
+              allowReviews: n === 1 || finalReview,
+              allowRebuttal: n === 1 || finalReview,
+              peerReviewCount: n === 1 || finalReview ? 2 : 0,
+              // Demo data follows the default comments-only policy; the active
+              // cohort's Proposal also demonstrates course-visible released feedback.
+              peerFeedbackMode: 'COMMENTS_ONLY',
+              feedbackAudience:
+                cohort === 'active' && n === 1 ? 'OFFERING_MEMBERS' : 'AUTHOR_GROUP',
               requireSimilarityCheck: n === 2,
             },
           });
         }
-        const count = cohort === 'active' ? 4 : cohort === 'past' ? 2 : 1;
+        const count = cohort === 'past' ? 2 : cohort === 'later' ? 1 : 4;
         for (let group = 1; group <= count; group++) {
           const prefix = `${cohort}-group-${group}`;
           await tx.projectGroup.create({
@@ -230,7 +313,12 @@ async function main() {
               offeringId: id(`${cohort}-offering`),
               name: ['Orbit', 'Atlas', 'Nova', 'Prism'][group - 1]!,
               membershipLockedAt:
-                cohort === 'past' ? at(-355) : cohort === 'active' && group < 4 ? at(-2) : null,
+                cohort === 'past'
+                  ? at(-355)
+                  : ((cohort === 'active' || cohort === 'database') && group < 4) ||
+                      (cohort === 'web' && group > 1)
+                    ? at(-2)
+                    : null,
             },
           });
           const members =
@@ -253,13 +341,16 @@ async function main() {
               id: id(`${prefix}-project`),
               groupId: id(prefix),
               offeringId: id(`${cohort}-offering`),
-              title: [
-                'Campus Resource Booking',
-                'Library Study Planner',
-                'Community Volunteering Portal',
-                'Laboratory Inventory',
-              ][group - 1]!,
+              title:
+                projects[cohort]?.[group - 1]?.title ??
+                [
+                  'Campus Resource Booking',
+                  'Library Study Planner',
+                  'Community Volunteering Portal',
+                  'Laboratory Inventory',
+                ][group - 1]!,
               description:
+                projects[cohort]?.[group - 1]?.summary ??
                 'An academic systems analysis project with a documented architecture and validation plan.',
             },
           });
@@ -270,7 +361,13 @@ async function main() {
         cohort: string,
         group: number,
         stage: number,
-        status: 'DRAFT' | 'SUBMITTED' | 'UNDER_REVIEW' | 'REBUTTAL_OPEN' | 'FINALIZED',
+        status:
+          | 'DRAFT'
+          | 'SUBMITTED'
+          | 'UNDER_REVIEW'
+          | 'REBUTTAL_OPEN'
+          | 'REVIEW_COMPLETED'
+          | 'FINALIZED',
         versions = 1,
       ) {
         const prefix = `${cohort}-group-${group}`;
@@ -285,6 +382,8 @@ async function main() {
           },
         });
         for (let v = 1; v <= versions; v++) {
+          const documentName = key + '-v' + v + '.pdf';
+          const file = classroom ? await readFile(path.join(classroomPath, documentName)) : pdf;
           const versionId = id(`${key}-v${v}`);
           await tx.submissionVersion.create({
             data: {
@@ -292,22 +391,33 @@ async function main() {
               submissionId: id(key),
               versionNumber: v,
               uploadedById: id(`student${(group - 1) * 3 + 1}`),
-              uploadedAt: at(offset),
+              uploadedAt: at(offset - (classroom ? (versions - v) * 2 : 0)),
               changeNote:
-                v === 1 ? 'Initial report' : 'Improved requirements and architecture diagrams',
+                v === 1
+                  ? 'Initial report'
+                  : classroom
+                    ? 'Added a recovery scenario and the expected outcome.'
+                    : 'Improved requirements and architecture diagrams',
               file: {
                 create: {
                   id: id(`${key}-file-${v}`),
-                  displayName: `report-v${v}.pdf`,
-                  sizeBytes: pdf.length,
-                  sha256,
+                  displayName: classroom
+                    ? projects[cohort]![group - 1]!.title.replaceAll(' ', '-') + '-v' + v + '.pdf'
+                    : `report-v${v}.pdf`,
+                  sizeBytes: file.length,
+                  sha256: classroom ? createHash('sha256').update(file).digest('hex') : sha256,
                   storageKey: `demo/${key}-v${v}.pdf`,
                   state: 'READY',
                 },
               },
             },
           });
-          await storeDemoPdf(`demo/${key}-v${v}.pdf`);
+          if (classroom)
+            await copyFile(
+              path.join(classroomPath, documentName),
+              path.join(storageRoot, 'demo', documentName),
+            );
+          else await storeDemoPdf(`demo/${key}-v${v}.pdf`);
           if (status !== 'DRAFT') {
             await tx.submissionVersionAuthor.createMany({
               data: [1, 2, 3].map((n) => {
@@ -334,7 +444,10 @@ async function main() {
                   submittedAt: at(offset),
                 }
               : {}),
-            ...(status === 'UNDER_REVIEW' || status === 'REBUTTAL_OPEN' || status === 'FINALIZED'
+            ...(status === 'REVIEW_COMPLETED' ||
+            status === 'UNDER_REVIEW' ||
+            status === 'REBUTTAL_OPEN' ||
+            status === 'FINALIZED'
               ? { inputLockedAt: at(offset) }
               : {}),
             ...(status === 'REBUTTAL_OPEN' ? { reviewsReleasedAt: at(-1) } : {}),
@@ -393,18 +506,13 @@ async function main() {
             reviewId,
             rubricRevisionId: id('active-rubric-v1'),
             revisionNumber: 1,
-            strengths: 'Clear scope and traceable requirements.',
-            weaknesses: 'Include more failure cases in validation.',
-            overallComment: 'A strong starting point with a coherent system design.',
-            recommendation: 'SATISFACTORY',
-            responses: {
-              create: [1, 2, 3, 4].map((n) => ({
-                criterionId: id(`active-criterion-${n}`),
-                rubricRevisionId: id('active-rubric-v1'),
-                score: new Prisma.Decimal(8),
-                comment: 'Evidence is clear and relevant.',
-              })),
-            },
+            ...(classroom
+              ? classroomReview(reviewerGroup)
+              : {
+                  strengths: 'Clear scope and traceable requirements.',
+                  weaknesses: 'Include more failure cases in validation.',
+                  overallComment: 'A strong starting point with a coherent system design.',
+                }),
           },
         });
         if (submitted)
@@ -425,7 +533,7 @@ async function main() {
         return reviewId;
       }
       const releasedReview = await review(proposal, 2, 1, true);
-      await review(proposal, 3, 2, true);
+      const secondReview = await review(proposal, 3, 2, true);
       await review(draftReviewSubmission, 4, 1, false);
       await tx.rebuttal.create({
         data: {
@@ -433,14 +541,17 @@ async function main() {
           submissionId: id(proposal),
           reviewCycle: 1,
           authorId: id('student1'),
-          generalResponse:
-            'Thank you for the feedback. We added failure cases and clarified the design boundaries.',
+          generalResponse: classroom
+            ? ''
+            : 'Thank you for the feedback. We added failure cases and clarified the design boundaries.',
           responses: {
             create: {
               reviewId: releasedReview,
               submissionId: id(proposal),
               reviewCycle: 1,
-              content: 'The next version will include the requested validation scenarios.',
+              content: classroom
+                ? 'We now use half-open time intervals. A booking ending at 10:00 and one starting at 10:00 can both succeed. We added this as test B-03.'
+                : 'The next version will include the requested validation scenarios.',
             },
           },
         },
@@ -448,11 +559,14 @@ async function main() {
       await tx.discussionMessage.create({
         data: {
           id: id('discussion'),
+          createdAt: classroom ? at(-0.8) : undefined,
           submissionId: id(proposal),
           reviewId: releasedReview,
           reviewCycle: 1,
           authorId: id('student4'),
-          content: 'Please connect the test cases to the numbered requirements.',
+          content: classroom
+            ? 'How does the calendar handle a booking that starts exactly when the previous one ends?'
+            : 'Please connect the test cases to the numbered requirements.',
         },
       });
 
@@ -524,6 +638,9 @@ async function main() {
         data: [
           {
             id: id('past-publication'),
+            permissionNote: classroom
+              ? 'The Orbit team approved viewing for subsequent classes.'
+              : undefined,
             projectId: id('past-group-1-project'),
             submissionId: id(pastReport),
             submissionVersionId: id(`${pastReport}-v1`),
@@ -556,6 +673,24 @@ async function main() {
           deduplicationKey: 'seed:reviews:student1',
         },
       });
+      if (classroom) {
+        await submission('database', 1, 2, 'FINALIZED', 2);
+        await submission('database', 2, 2, 'FINALIZED');
+        await submission('database', 3, 1, 'SUBMITTED');
+        await submission('web', 1, 1, 'DRAFT');
+        await submission('web', 2, 1, 'SUBMITTED');
+        await submission('web', 3, 1, 'SUBMITTED');
+        await submission('web', 4, 1, 'SUBMITTED');
+        await enrichClassroom(
+          tx,
+          id,
+          at,
+          proposal,
+          releasedReview,
+          secondReview,
+          draftReviewSubmission,
+        );
+      }
       await tx.auditLog.create({
         data: {
           id: id('seed-complete'),
@@ -569,6 +704,7 @@ async function main() {
     },
     { timeout: 60_000 },
   );
+  if (classroom) return;
   console.log(
     'Seeded 14 demo accounts, 3 cohorts, 7 projects, versioned PDFs, peer reviews, rebuttal, similarity checks and published archive evidence.',
   );

@@ -30,6 +30,23 @@ enum AnonymityMode {
   ANONYMOUS_TO_AUTHORS
 }
 
+/// How assigned peer reviewers respond for a stage. COMMENTS_ONLY collects
+/// constructive comments without student-awarded scores; RUBRIC_SCORED adds
+/// advisory rubric scores (for example a conference-review simulation). Peer
+/// input never contributes to the instructor's official grade.
+enum PeerFeedbackMode {
+  COMMENTS_ONLY
+  RUBRIC_SCORED
+}
+
+/// Who may read released peer feedback for a stage, in addition to staff and
+/// the assigned reviewers. OFFERING_MEMBERS lets current students of the same
+/// offering read the submitted PDF, released reviews and finalized responses.
+enum FeedbackAudience {
+  AUTHOR_GROUP
+  OFFERING_MEMBERS
+}
+
 enum SubmissionStatus {
   DRAFT
   SUBMITTED
@@ -311,9 +328,12 @@ model SubmissionStage {
   reviewDeadline         DateTime?        @db.Timestamptz(3)
   rebuttalDeadline       DateTime?        @db.Timestamptz(3)
   allowReviews           Boolean          @default(true)
+  perReviewRebuttal      Boolean          @default(false)
   allowRebuttal          Boolean          @default(true)
   requireSimilarityCheck Boolean          @default(false)
   peerReviewCount        Int              @default(2)
+  peerFeedbackMode       PeerFeedbackMode @default(COMMENTS_ONLY)
+  feedbackAudience       FeedbackAudience @default(AUTHOR_GROUP)
   revision               Int              @default(0)
   createdAt              DateTime         @default(now()) @db.Timestamptz(3)
   updatedAt              DateTime         @updatedAt @db.Timestamptz(3)
@@ -369,6 +389,8 @@ model SubmissionVersion {
   versionNumber   Int
   uploadedById    String                    @db.Uuid
   uploadedAt      DateTime                  @default(now()) @db.Timestamptz(3)
+  paperByline     String?
+  paperDetails    String?
   changeNote      String                    @default("")
   submission      Submission                @relation("SubmissionVersions", fields: [submissionId], references: [id], onDelete: Restrict)
   latestDraftOf   Submission?               @relation("LatestDraftVersion")
@@ -424,6 +446,7 @@ model ReviewerAssignment {
   reviewerUserId       String?                         @db.Uuid
   status               AssignmentStatus                @default(ASSIGNED)
   required             Boolean                         @default(true)
+  aliasCode            String?                         @db.VarChar(16)
   aliasNumber          Int
   previousAssignmentId String?                         @unique @db.Uuid
   assignedById         String                          @db.Uuid
@@ -565,6 +588,7 @@ model RebuttalReviewResponse {
   submissionId String   @db.Uuid
   reviewCycle  Int
   content      String
+  revision     Int      @default(0)
   rebuttal     Rebuttal @relation(fields: [rebuttalId], references: [id], onDelete: Restrict)
   review       Review   @relation(fields: [reviewId], references: [id], onDelete: Restrict)
 
@@ -712,6 +736,8 @@ model ArchivePublication {
   revokedById         String?           @db.Uuid
   revokeReason        String?
   allowDownload       Boolean           @default(false)
+  /// Evidence that the author group permitted reference reuse (required for new approvals).
+  permissionNote      String?
   project             Project           @relation(fields: [projectId], references: [id], onDelete: Restrict)
   version             SubmissionVersion @relation(fields: [submissionVersionId], references: [id], onDelete: Restrict)
 

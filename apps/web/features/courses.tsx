@@ -5,9 +5,22 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useSession } from '@/providers/session-provider';
 import type { PageResult } from '@/lib/api/contracts';
-import type { Course, Offering, Member, Group, Stage, RubricRevision } from '@/lib/api/domain';
+import type {
+  Course,
+  Offering,
+  Project,
+  Member,
+  Group,
+  Stage,
+  RubricRevision,
+  PeerFeedbackMode,
+  FeedbackAudience,
+} from '@/lib/api/domain';
+import { peerFeedbackModeLabel, feedbackAudienceLabel } from '@/lib/api/domain';
 import { PageHeader, Section, Field, EmptyState, StatusBadge } from '@/components/ui';
 import Table from '@/components/upstream/Table';
+import { Icon } from '@/components/icon';
+import { useBanner } from '@/components/banner';
 import SpinnerButton from '@/components/upstream/SpinnerButton';
 import PaginationLinks from '@/components/upstream/PaginationLinks';
 import {
@@ -20,6 +33,7 @@ import {
   formText,
   formNumber,
   formDate,
+  dueDateStatus,
 } from './shared';
 
 export function CoursesPage() {
@@ -77,8 +91,8 @@ export function CoursesPage() {
   return (
     <>
       <PageHeader
-        title="Your courses"
-        description="Course spaces, project teams, and milestones in one place."
+        title="Course Offerings"
+        description="Course offerings you belong to. Each offering has its own homepage with milestones, project groups and consoles."
         actions={
           staff ? (
             <button className="button" onClick={() => setCreate(!create)}>
@@ -185,37 +199,21 @@ export function CoursesPage() {
         {(data) => (
           <>
             {data.items.length ? (
-              <div className="cards-grid">
+              <ul className="conferences venue-directory">
                 {data.items.map((offering) => (
-                  <article className="project-card" key={offering.id}>
-                    <h3>
+                  <li key={offering.id}>
+                    <h2>
                       <Link prefetch={false} href={`/offerings/${offering.id}`}>
                         {offering.course.title}
                       </Link>
-                    </h3>
-                    <div className="section-heading">
-                      <span className="eyebrow">{offering.course.code}</span>
-                      <StatusBadge status={offering.status} />
-                    </div>
-                    <p className="meta">
-                      {offering.semester} · {offering.academicYear}
+                    </h2>
+                    <p className="text-muted">
+                      {offering.course.code} · {offering.semester} {offering.academicYear} ·{' '}
+                      {offering.timezone} <StatusBadge status={offering.status} />
                     </p>
-                    <p className="muted small">
-                      {offering.course.description || 'Course projects and peer review.'}
-                    </p>
-                    <footer>
-                      <span className="small muted">{offering.timezone}</span>
-                      <Link
-                        prefetch={false}
-                        className="link-arrow"
-                        href={`/offerings/${offering.id}`}
-                      >
-                        Open course →
-                      </Link>
-                    </footer>
-                  </article>
+                  </li>
                 ))}
-              </div>
+              </ul>
             ) : (
               <EmptyState
                 title="No courses yet"
@@ -238,22 +236,67 @@ export function CoursesPage() {
 export function OfferingPage({ id }: { id: string }) {
   const { user, api } = useSession();
   const query = useResource<Offering>('offering', `/offerings/${id}`);
-  const [tab, setTab] = useState('Overview');
+  const [tab, setTab] = useState(user?.role === 'ADMIN' ? 'Milestones' : 'Your Consoles');
   const action = useAction();
   const staff = user?.role !== 'STUDENT';
+  useBanner({ href: '/courses', name: 'Course Offerings', kind: 'back' });
+  const projects = useResource<Project[]>('projects', '/projects/mine', !staff);
   return (
     <QueryState query={query}>
       {(offering) => (
         <>
-          <PageHeader
-            eyebrow={`${offering.course.code} · ${offering.semester} ${offering.academicYear}`}
-            title={offering.course.title}
-            description={`Course timezone: ${offering.timezone}`}
-            actions={<StatusBadge status={offering.status} />}
-          />
+          <header className="page-header venue-header" id="header">
+            <div>
+              <h1>{offering.course.title}</h1>
+              <h3>
+                {offering.course.code} · {offering.semester} {offering.academicYear}
+              </h3>
+              <h4>
+                <span className="venue-location">
+                  <Icon name="globe" />
+                  {offering.timezone}
+                </span>
+                <span className="venue-date">
+                  <Icon name="calendar" />
+                  {new Intl.DateTimeFormat('en-GB', {
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric',
+                    timeZone: offering.timezone,
+                  }).formatRange(new Date(offering.termStartAt), new Date(offering.termEndAt))}
+                </span>
+                <span className="venue-info">
+                  <Icon name="eye-open" />
+                  {offering.anonymityMode === 'NAMED'
+                    ? 'Named reviews'
+                    : 'Reviewers anonymous to authors'}
+                </span>
+                <span>
+                  <StatusBadge status={offering.status} />
+                </span>
+              </h4>
+              <div className="description">
+                <p>
+                  {offering.course.description ||
+                    'Work with your team to submit, review, and improve your course projects.'}
+                </p>
+                <p>
+                  Reviewer identities are{' '}
+                  {offering.anonymityMode === 'NAMED'
+                    ? 'visible to authors'
+                    : 'anonymous to authors'}
+                  . Instructors can always see reviewer identities.
+                </p>
+              </div>
+            </div>
+          </header>
           <div className="tabs" role="tablist">
             {[
-              'Overview',
+              ...(user?.role === 'ADMIN' ? [] : ['Your Consoles']),
+              'Milestones',
+              ...(offering.stages.some((stage) => stage.feedbackAudience === 'OFFERING_MEMBERS')
+                ? ['Released Feedback']
+                : []),
               ...(staff ? ['Roster', 'Groups', 'Stages & rubrics', 'Settings'] : ['Groups']),
             ].map((name) => (
               <button
@@ -268,54 +311,122 @@ export function OfferingPage({ id }: { id: string }) {
             ))}
           </div>
           {action.feedback}
-          {tab === 'Overview' && (
-            <div className="two-column">
-              <Section title="Course milestones">
-                {offering.stages.map((stage) => (
-                  <div className="timeline-item" key={stage.id}>
-                    <h3>{stage.name}</h3>
-                    <p className="muted">
-                      Submissions: {dateTime(stage.openAt, offering.timezone)} →{' '}
-                      {dateTime(stage.submissionDeadline, offering.timezone)}
-                    </p>
-                    {stage.allowReviews && (
-                      <p className="muted">
-                        Review deadline: {dateTime(stage.reviewDeadline, offering.timezone)}
-                      </p>
-                    )}
-                    {stage.allowRebuttal && (
-                      <p className="muted">
-                        Rebuttal deadline: {dateTime(stage.rebuttalDeadline, offering.timezone)}
-                      </p>
-                    )}
-                    <span className="status-badge">
-                      {stage.requireSimilarityCheck ? 'Similarity required' : 'Peer review'}
-                    </span>
-                  </div>
-                ))}
-              </Section>
-              <Section title="About this course">
-                <p className="muted">
-                  {offering.course.description ||
-                    'Work with your team to submit, review, and improve your course projects.'}
-                </p>
-                <div className="inline-info">
-                  Reviewer identities are{' '}
-                  {offering.anonymityMode === 'NAMED'
-                    ? 'visible to authors'
-                    : 'anonymous to authors'}
-                  . Instructors can always see reviewer identities.
-                </div>
-                <p className="small muted">
-                  Term: {dateTime(offering.termStartAt, offering.timezone)} —{' '}
-                  {dateTime(offering.termEndAt, offering.timezone)}
-                </p>
-                <Link className="button secondary" href="/projects">
-                  View my projects →
-                </Link>
-              </Section>
+          {tab === 'Your Consoles' && (
+            <div className="tab-pane" role="tabpanel">
+              <ul className="venues-list">
+                {staff ? (
+                  <>
+                    <li>
+                      <Link prefetch={false} href="/review-management">
+                        Review Management Console
+                      </Link>
+                    </li>
+                    <li>
+                      <Link prefetch={false} href="/grading">
+                        Grading Console
+                      </Link>
+                    </li>
+                    <li>
+                      <Link prefetch={false} href="/similarity-checks">
+                        Similarity Check Console
+                      </Link>
+                    </li>
+                    <li>
+                      <Link prefetch={false} href="/archive">
+                        Reference Archive
+                      </Link>
+                    </li>
+                  </>
+                ) : (
+                  <>
+                    <QueryState query={projects}>
+                      {(rows) => {
+                        const mine = rows.filter((p) => p.offering.id === id);
+                        return (
+                          <>
+                            <li>
+                              <Link
+                                prefetch={false}
+                                href={mine.length === 1 ? `/projects/${mine[0]!.id}` : '/projects'}
+                              >
+                                Author Console
+                              </Link>
+                            </li>
+                            {mine.flatMap((p) =>
+                              p.submissions
+                                .filter(
+                                  (s) =>
+                                    offering.stages.find((stage) => stage.id === s.stageId)
+                                      ?.perReviewRebuttal,
+                                )
+                                .map((s) => (
+                                  <li key={s.id}>
+                                    <Link prefetch={false} href={`/submissions/${s.id}#discussion`}>
+                                      {
+                                        offering.stages.find((stage) => stage.id === s.stageId)
+                                          ?.name
+                                      }{' '}
+                                      Reviews &amp; Rebuttal
+                                    </Link>
+                                  </li>
+                                )),
+                            )}
+                          </>
+                        );
+                      }}
+                    </QueryState>
+                    <li>
+                      <Link prefetch={false} href="/reviews">
+                        Reviewer Console
+                      </Link>
+                    </li>
+                  </>
+                )}
+              </ul>
             </div>
           )}
+          {tab === 'Milestones' && (
+            <div className="tab-pane" role="tabpanel">
+              <ul className="submissions-list">
+                {offering.stages.map((stage) => (
+                  <li className="note" key={stage.id}>
+                    <h4>
+                      {stage.name}
+                      <span className={`duedate ${dueDateStatus(stage.submissionDeadline)}`}>
+                        Due: {dateTime(stage.submissionDeadline, offering.timezone)}
+                      </span>
+                    </h4>
+                    <ul className="note-meta-info">
+                      <li>Opens {dateTime(stage.openAt, offering.timezone)}</li>
+                      {stage.allowReviews && (
+                        <li>
+                          Review deadline: {dateTime(stage.reviewDeadline, offering.timezone)}
+                        </li>
+                      )}
+                      {stage.allowRebuttal && (
+                        <li>
+                          Rebuttal deadline: {dateTime(stage.rebuttalDeadline, offering.timezone)}
+                        </li>
+                      )}
+                    </ul>
+                    <div className="note-meta-info">
+                      <span>
+                        {stage.allowReviews
+                          ? `Peer review: ${peerFeedbackModeLabel[stage.peerFeedbackMode ?? 'COMMENTS_ONLY'].toLowerCase()}`
+                          : 'No peer review'}
+                      </span>
+                      {stage.allowReviews && stage.feedbackAudience === 'OFFERING_MEMBERS' && (
+                        <span>Released feedback visible to the class</span>
+                      )}
+                      {stage.allowRebuttal && <span>Author rebuttal</span>}
+                      {stage.requireSimilarityCheck && <span>Similarity check required</span>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {tab === 'Released Feedback' && <ReleasedFeedback offering={offering} />}
           {tab === 'Roster' && staff && <Roster offeringId={id} />}
           {tab === 'Groups' && <Groups offeringId={id} staff={staff} />}
           {tab === 'Stages & rubrics' && staff && <StageSettings offering={offering} />}
@@ -362,6 +473,63 @@ export function OfferingPage({ id }: { id: string }) {
         </>
       )}
     </QueryState>
+  );
+}
+
+interface ReleasedFeedbackItem {
+  id: string;
+  status: string;
+  reviewsReleasedAt: string;
+  reviewCount: number;
+  project: { id: string; title: string; groupName: string };
+  stage: { id: string; name: string; peerFeedbackMode: PeerFeedbackMode };
+}
+
+/**
+ * Course-visible feedback (stage audience OFFERING_MEMBERS): every current
+ * member of the offering can read released reviews and finalized responses.
+ * Layout follows the OpenReview venue "submissions" tab list.
+ */
+function ReleasedFeedback({ offering }: { offering: Offering }) {
+  const query = useResource<{ items: ReleasedFeedbackItem[] }>(
+    'released-feedback',
+    `/offerings/${offering.id}/released-feedback`,
+  );
+  return (
+    <div className="tab-pane" role="tabpanel">
+      <p className="muted small">
+        Stages configured with the class-wide audience publish reviews here after the instructor
+        releases them. Reviewer identities follow the offering&apos;s anonymity setting.
+      </p>
+      <QueryState query={query}>
+        {(data) =>
+          data.items.length === 0 ? (
+            <p className="muted">No feedback has been released to the class yet.</p>
+          ) : (
+            <ul className="submissions-list">
+              {data.items.map((item) => (
+                <li className="note" key={item.id}>
+                  <h4>
+                    <Link prefetch={false} href={`/submissions/${item.id}`}>
+                      {item.project.title}
+                    </Link>
+                  </h4>
+                  <div className="note-authors">{item.project.groupName}</div>
+                  <div className="note-meta-info">
+                    <span>{item.stage.name}</span>
+                    <span>
+                      {item.reviewCount} released review{item.reviewCount === 1 ? '' : 's'}
+                    </span>
+                    <span>{peerFeedbackModeLabel[item.stage.peerFeedbackMode]}</span>
+                    <span>Released {dateTime(item.reviewsReleasedAt, offering.timezone)}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )
+        }
+      </QueryState>
+    </div>
   );
 }
 
@@ -691,6 +859,8 @@ function StageSettings({ offering }: { offering: Offering }) {
                 name: '',
                 sequence: offering.stages.length + 1,
                 revision: 0,
+                peerFeedbackMode: 'COMMENTS_ONLY',
+                feedbackAudience: 'AUTHOR_GROUP',
               })
             }
           >
@@ -713,6 +883,12 @@ function StageSettings({ offering }: { offering: Offering }) {
                 {stage.allowRebuttal ? 'enabled' : 'disabled'} · Similarity{' '}
                 {stage.requireSimilarityCheck ? 'required' : 'optional'}
               </p>
+              {stage.allowReviews && (
+                <p className="muted">
+                  Peer feedback: {peerFeedbackModeLabel[stage.peerFeedbackMode ?? 'COMMENTS_ONLY']}{' '}
+                  · Released to {feedbackAudienceLabel[stage.feedbackAudience ?? 'AUTHOR_GROUP']}
+                </p>
+              )}
             </div>
             <div className="button-row">
               <button className="button secondary small" onClick={() => setEdit(stage)}>
@@ -747,7 +923,10 @@ function StageSettings({ offering }: { offering: Offering }) {
                         peerReviewCount: formNumber(f, 'peerReviewCount'),
                         allowReviews: f.has('allowReviews'),
                         allowRebuttal: f.has('allowRebuttal'),
+                        perReviewRebuttal: f.has('allowRebuttal') && f.has('perReviewRebuttal'),
                         requireSimilarityCheck: f.has('requireSimilarityCheck'),
+                        peerFeedbackMode: formText(f, 'peerFeedbackMode') as PeerFeedbackMode,
+                        feedbackAudience: formText(f, 'feedbackAudience') as FeedbackAudience,
                       })
                     : api.patch(`/stages/${edit.id}`, {
                         ...stagePayload(edit),
@@ -760,7 +939,10 @@ function StageSettings({ offering }: { offering: Offering }) {
                         peerReviewCount: formNumber(f, 'peerReviewCount'),
                         allowReviews: f.has('allowReviews'),
                         allowRebuttal: f.has('allowRebuttal'),
+                        perReviewRebuttal: f.has('allowRebuttal') && f.has('perReviewRebuttal'),
                         requireSimilarityCheck: f.has('requireSimilarityCheck'),
+                        peerFeedbackMode: formText(f, 'peerFeedbackMode') as PeerFeedbackMode,
+                        feedbackAudience: formText(f, 'feedbackAudience') as FeedbackAudience,
                       }),
                 )
                 .then((result) => {
@@ -780,6 +962,36 @@ function StageSettings({ offering }: { offering: Offering }) {
                   max="20"
                   defaultValue={edit.peerReviewCount}
                 />
+              </Field>
+              <Field
+                label="Peer feedback mode"
+                help="Comments only collects strengths, areas for improvement and overall comments. Advisory scores never count toward the official grade."
+              >
+                <select
+                  name="peerFeedbackMode"
+                  defaultValue={edit.peerFeedbackMode ?? 'COMMENTS_ONLY'}
+                >
+                  {(Object.keys(peerFeedbackModeLabel) as PeerFeedbackMode[]).map((mode) => (
+                    <option key={mode} value={mode}>
+                      {peerFeedbackModeLabel[mode]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field
+                label="Released feedback audience"
+                help="Reviewer identities follow the offering's anonymity setting for every audience."
+              >
+                <select
+                  name="feedbackAudience"
+                  defaultValue={edit.feedbackAudience ?? 'AUTHOR_GROUP'}
+                >
+                  {(Object.keys(feedbackAudienceLabel) as FeedbackAudience[]).map((audience) => (
+                    <option key={audience} value={audience}>
+                      {feedbackAudienceLabel[audience]}
+                    </option>
+                  ))}
+                </select>
               </Field>
               {(
                 ['openAt', 'submissionDeadline', 'reviewDeadline', 'rebuttalDeadline'] as const
@@ -804,13 +1016,22 @@ function StageSettings({ offering }: { offering: Offering }) {
                 </Field>
               ))}
             </div>
-            {(['allowReviews', 'allowRebuttal', 'requireSimilarityCheck'] as const).map((field) => (
+            {(
+              [
+                'allowReviews',
+                'allowRebuttal',
+                'perReviewRebuttal',
+                'requireSimilarityCheck',
+              ] as const
+            ).map((field) => (
               <label className="check-field" key={field}>
                 <input type="checkbox" name={field} defaultChecked={edit[field]} />
                 {
                   {
                     allowReviews: 'Enable reviews',
                     allowRebuttal: 'Enable rebuttal',
+                    perReviewRebuttal:
+                      'OpenReview format (one Markdown response per review, 2,500 characters each)',
                     requireSimilarityCheck:
                       'Require manual similarity check before grade publication',
                   }[field]
@@ -1048,8 +1269,11 @@ function stagePayload(stage: Stage) {
     rebuttalDeadline: stage.rebuttalDeadline ?? undefined,
     allowReviews: stage.allowReviews,
     allowRebuttal: stage.allowRebuttal,
+    perReviewRebuttal: stage.perReviewRebuttal,
     requireSimilarityCheck: stage.requireSimilarityCheck,
     peerReviewCount: stage.peerReviewCount,
+    peerFeedbackMode: stage.peerFeedbackMode,
+    feedbackAudience: stage.feedbackAudience,
     rubricRevisionId: stage.rubricRevisionId,
   };
 }

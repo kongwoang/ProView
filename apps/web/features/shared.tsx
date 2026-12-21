@@ -9,7 +9,7 @@ import { ErrorState } from '@/components/ui';
 import LoadingSpinner from '@/components/upstream/LoadingSpinner';
 import Alert from '@/components/upstream/Alert';
 import { dateInputToIso } from '@/lib/date-time';
-export { dateTime, dateInput } from '@/lib/date-time';
+export { dateTime, dateInput, dueDateStatus } from '@/lib/date-time';
 
 export function useResource<T>(resource: string, path: string, enabled = true) {
   const { user, api } = useSession();

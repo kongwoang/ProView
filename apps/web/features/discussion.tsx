@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { SubmissionReviews } from './reviews';
 import { useSession } from '@/providers/session-provider';
 import type { Submission } from '@/lib/api/domain';
 import { Section, Field, EmptyState, StatusBadge } from '@/components/ui';
@@ -82,63 +83,69 @@ export function RebuttalPanel({ submission }: { submission: Submission }) {
           return (
             <Section title="Author rebuttal" actions={<StatusBadge status={rebuttal.status} />}>
               <p className="muted small">
-                Deadline {dateTime(rebuttal.deadline, submission.offering.timezone)}. One shared
-                response for your group.
+                Deadline {dateTime(rebuttal.deadline, submission.offering.timezone)}.{' '}
+                {submission.stage.perReviewRebuttal
+                  ? 'Submit a separate Markdown response to each review.'
+                  : 'One shared response for your group.'}
               </p>
-              <form
-                ref={formRef}
-                key={rebuttal.id}
-                className="form-stack"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void save();
-                }}
-              >
-                <fieldset
-                  disabled={!rebuttal.canEdit || action.pending}
-                  style={{ border: 0, padding: 0, margin: 0 }}
+              {submission.stage.perReviewRebuttal ? (
+                <SubmissionReviews submission={submission} />
+              ) : (
+                <form
+                  ref={formRef}
+                  key={rebuttal.id}
+                  className="form-stack"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void save();
+                  }}
                 >
-                  <div className="form-stack">
-                    <Field label="General response">
-                      <textarea
-                        name="generalResponse"
-                        maxLength={30000}
-                        defaultValue={rebuttal.generalResponse}
-                        style={{ minHeight: 160 }}
-                      />
-                    </Field>
-                    {reviews.data?.items
-                      .filter((r) => r.submittedRevision)
-                      .map((review) => (
-                        <div key={review.id} className="panel">
-                          <h3>{review.reviewerLabel}</h3>
-                          <p className="review-content muted">
-                            {review.submittedRevision?.overallComment}
-                          </p>
-                          <Field label={`Response to ${review.reviewerLabel} (optional)`}>
-                            <textarea
-                              name={`response-${review.id}`}
-                              maxLength={15000}
-                              defaultValue={
-                                rebuttal.responses.find((r) => r.reviewId === review.id)?.content
-                              }
-                            />
-                          </Field>
-                        </div>
-                      ))}
-                  </div>
-                </fieldset>
-                {rebuttal.canEdit && (
-                  <div className="form-actions">
-                    <SpinnerButton type="submit" loading={action.pending} className="secondary">
-                      Save draft
-                    </SpinnerButton>
-                    <SpinnerButton loading={action.pending} onClick={() => void save(true)}>
-                      Finalize rebuttal
-                    </SpinnerButton>
-                  </div>
-                )}
-              </form>
+                  <fieldset
+                    disabled={!rebuttal.canEdit || action.pending}
+                    style={{ border: 0, padding: 0, margin: 0 }}
+                  >
+                    <div className="form-stack">
+                      <Field label="General response">
+                        <textarea
+                          name="generalResponse"
+                          maxLength={30000}
+                          defaultValue={rebuttal.generalResponse}
+                          style={{ minHeight: 160 }}
+                        />
+                      </Field>
+                      {reviews.data?.items
+                        .filter((r) => r.submittedRevision)
+                        .map((review) => (
+                          <div key={review.id} className="panel">
+                            <h3>{review.reviewerLabel}</h3>
+                            <p className="review-content muted">
+                              {review.submittedRevision?.overallComment}
+                            </p>
+                            <Field label={`Response to ${review.reviewerLabel} (optional)`}>
+                              <textarea
+                                name={`response-${review.id}`}
+                                maxLength={15000}
+                                defaultValue={
+                                  rebuttal.responses.find((r) => r.reviewId === review.id)?.content
+                                }
+                              />
+                            </Field>
+                          </div>
+                        ))}
+                    </div>
+                  </fieldset>
+                  {rebuttal.canEdit && (
+                    <div className="form-actions">
+                      <SpinnerButton type="submit" loading={action.pending} className="secondary">
+                        Save draft
+                      </SpinnerButton>
+                      <SpinnerButton loading={action.pending} onClick={() => void save(true)}>
+                        Finalize rebuttal
+                      </SpinnerButton>
+                    </div>
+                  )}
+                </form>
+              )}
               {!rebuttal.canEdit && (
                 <p className="small muted" style={{ marginTop: 18 }}>
                   This response is read-only.{' '}

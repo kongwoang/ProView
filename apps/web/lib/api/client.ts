@@ -22,7 +22,14 @@ export class ApiClient {
   private epoch = 0;
   private listener: SessionListener = () => {};
 
-  constructor(private readonly transport: typeof fetch = (input, init) => fetch(input, init)) {}
+  constructor(
+    private readonly transport: typeof fetch = (input, init) => fetch(input, init),
+    readonly demo = false,
+  ) {}
+
+  private get base() {
+    return this.demo ? '/demo-api/v1' : '/api/v1';
+  }
 
   onSessionChange(listener: SessionListener) {
     this.listener = listener;
@@ -49,7 +56,7 @@ export class ApiClient {
     if (this.refreshRequest) return this.refreshRequest;
     const startedAt = this.epoch;
     this.refreshRequest = (async () => {
-      const response = await this.transport('/api/v1/auth/refresh', {
+      const response = await this.transport(this.base + '/auth/refresh', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'ProView' },
         credentials: 'same-origin',
@@ -96,7 +103,7 @@ export class ApiClient {
     if (init.body && !(init.body instanceof FormData))
       headers.set('Content-Type', 'application/json');
     if (this.accessToken) headers.set('Authorization', `Bearer ${this.accessToken}`);
-    const response = await this.transport(`/api/v1${path}`, {
+    const response = await this.transport(`${this.base}${path}`, {
       ...init,
       headers,
       credentials: 'same-origin',
@@ -113,6 +120,12 @@ export class ApiClient {
     }
     if (!response.ok) throw await this.decodeError(response);
     if (response.status === 204) return undefined as T;
+    // Nest sends an empty 200 when this optional resource is absent or private.
+    // A released review may be visible before the author's reply is released.
+    if ((init.method ?? 'GET') === 'GET' && /^\/submissions\/[^/]+\/rebuttal$/.test(path)) {
+      const body = await response.text();
+      return (body === '' ? null : JSON.parse(body)) as T;
+    }
     return response.json() as Promise<T>;
   }
 
@@ -145,7 +158,7 @@ export class ApiClient {
     try {
       return await new Promise<T>((resolve, reject) => {
         const request = new XMLHttpRequest();
-        request.open('POST', `/api/v1${path}`);
+        request.open('POST', `${this.base}${path}`);
         request.withCredentials = true;
         request.setRequestHeader('X-Requested-With', 'ProView');
         if (this.accessToken)
@@ -189,7 +202,7 @@ export class ApiClient {
     if (!path.startsWith('/') || path.startsWith('//'))
       throw new Error('Use a local API resource path.');
     const startedAt = this.epoch;
-    const response = await this.transport(`/api/v1${path}`, {
+    const response = await this.transport(`${this.base}${path}`, {
       signal,
       headers: this.accessToken ? { Authorization: `Bearer ${this.accessToken}` } : {},
       cache: 'no-store',

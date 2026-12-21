@@ -203,8 +203,40 @@ export class SubmissionsService {
       { isolationLevel: 'Serializable' },
     );
   }
+  /**
+   * Submissions whose released peer feedback is visible to the whole offering
+   * (stage audience OFFERING_MEMBERS). Any current member may list them.
+   */
+  async releasedFeedback(actor: Actor, offeringId: string) {
+    await this.policy.requireOffering(actor, offeringId);
+    const rows = await this.db.submission.findMany({
+      where: {
+        offeringId,
+        reviewsReleasedAt: { not: null },
+        stage: { feedbackAudience: 'OFFERING_MEMBERS' },
+      },
+      include: {
+        project: { include: { group: true } },
+        stage: true,
+        reviews: { where: { releasedAt: { not: null }, submittedRevisionId: { not: null } } },
+      },
+      orderBy: [{ stage: { sequence: 'asc' } }, { reviewsReleasedAt: 'desc' }],
+    });
+    return {
+      items: rows.map((s) => ({
+        id: s.id,
+        status: s.status,
+        reviewsReleasedAt: s.reviewsReleasedAt,
+        reviewCount: s.reviews.filter((r) => r.reviewCycle === s.reviewCycle).length,
+        project: { id: s.project.id, title: s.project.title, groupName: s.project.group.name },
+        stage: { id: s.stage.id, name: s.stage.name, peerFeedbackMode: s.stage.peerFeedbackMode },
+      })),
+    };
+  }
   async detail(actor: Actor, id: string) {
-    await this.policy.requireSubmissionView(actor, id);
+    const context = await this.policy.requireSubmissionView(actor, id, {
+      allowCourseReaders: true,
+    });
     const submission = await this.db.submission.findUniqueOrThrow({
       where: { id },
       include: contextInclude,
@@ -224,6 +256,13 @@ export class SubmissionsService {
         if (await this.policy.canReviewAssignment(actor, assignment.id))
           allowedVersionIds.push(assignment.submissionVersionId);
     }
+    const courseReader =
+      !author &&
+      !instructor &&
+      !allowedVersionIds.length &&
+      (await this.policy.isCourseReader(actor, context));
+    if (courseReader && submission.submittedVersionId)
+      allowedVersionIds.push(submission.submittedVersionId);
     const versions = await this.db.submissionVersion.findMany({
       where: {
         submissionId: id,
@@ -250,6 +289,13 @@ export class SubmissionsService {
       reviewsReleasedAt: submission.reviewsReleasedAt,
       submittedAt: submission.submittedAt,
       reopenUntil: submission.reopenUntil,
+      viewerContext: instructor
+        ? 'STAFF'
+        : author
+          ? 'AUTHOR'
+          : courseReader
+            ? 'COURSE_READER'
+            : 'REVIEWER',
       project: {
         id: submission.project.id,
         title: submission.project.title,
@@ -278,6 +324,8 @@ export class SubmissionsService {
         uploadedAt: version.uploadedAt,
         uploadedBy: users.find((user) => user.id === version.uploadedById),
         changeNote: version.changeNote,
+        paperByline: version.paperByline,
+        paperDetails: version.paperDetails,
         file: version.file
           ? {
               displayName: version.file.displayName,
@@ -301,7 +349,14 @@ export class SubmissionsService {
       ],
     };
   }
-  async upload(actor: Actor, id: string, file: Express.Multer.File, changeNote = '') {
+  async upload(
+    actor: Actor,
+    id: string,
+    file: Express.Multer.File,
+    changeNote = '',
+    paperByline?: string,
+    paperDetails?: string,
+  ) {
     const initial = await this.policy.requireAuthor(actor, id);
     this.assertWindow(initial);
     const stored = await this.storage.put(file);
@@ -321,6 +376,8 @@ export class SubmissionsService {
             versionNumber: (latest?.versionNumber ?? 0) + 1,
             uploadedById: actor.id,
             changeNote,
+            paperByline,
+            paperDetails,
             file: { create: { ...stored, state: 'READY' } },
           },
         });

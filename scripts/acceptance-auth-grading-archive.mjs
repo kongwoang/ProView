@@ -435,11 +435,23 @@ await api(`/offerings/${offering.id}`, instructor, 'PATCH', {
   revision: offeringDetail.revision,
   status: 'CLOSED',
 });
-const publication = await api(
+// A new reference approval must record the author group's permission.
+await api(
   '/archive/publications',
   instructor,
   'POST',
   { submissionVersionId: version.id, allowDownload: false },
+  422,
+);
+const publication = await api(
+  '/archive/publications',
+  instructor,
+  'POST',
+  {
+    submissionVersionId: version.id,
+    allowDownload: false,
+    permissionNote: 'Author group consent recorded by the instructor.',
+  },
   201,
 );
 const own = await api(`/archive/own?courseId=${course.id}`, student);

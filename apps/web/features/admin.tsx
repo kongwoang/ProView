@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { useSession } from '@/providers/session-provider';
 import type { PageResult, SessionUser } from '@/lib/api/contracts';
 import type { Course } from '@/lib/api/domain';
+import { useBanner } from '@/components/banner';
 import { PageHeader, Section, Field, StatusBadge, EmptyState } from '@/components/ui';
 import Table from '@/components/upstream/Table';
 import SpinnerButton from '@/components/upstream/SpinnerButton';
@@ -17,6 +18,7 @@ interface ManagedUser extends SessionUser {
   createdAt: string;
 }
 export function AdminUsersPage() {
+  useBanner({ href: '/dashboard', name: 'Homepage', kind: 'back' });
   const { api } = useSession();
   const action = useAction();
   const [page, setPage] = useState(1);
@@ -36,8 +38,7 @@ export function AdminUsersPage() {
   return (
     <>
       <PageHeader
-        eyebrow="ADMINISTRATION"
-        title="User accounts"
+        title="User Accounts"
         description="Manage access, roles, and account security."
         actions={
           <button className="button" onClick={() => setEdit('new')}>
@@ -225,6 +226,7 @@ export function AdminUsersPage() {
 }
 
 export function AdminCoursesPage() {
+  useBanner({ href: '/dashboard', name: 'Homepage', kind: 'back' });
   const { api } = useSession();
   const action = useAction();
   const [edit, setEdit] = useState<Course | 'new' | null>(null);
@@ -237,8 +239,7 @@ export function AdminCoursesPage() {
   return (
     <>
       <PageHeader
-        eyebrow="ADMINISTRATION"
-        title="Course catalog"
+        title="Course Catalog"
         description="Stable course identities shared across semester offerings."
         actions={
           <>
@@ -354,6 +355,7 @@ interface AuditEntry {
   details: Record<string, unknown>;
 }
 export function AuditPage() {
+  useBanner({ href: '/dashboard', name: 'Homepage', kind: 'back' });
   const [page, setPage] = useState(1);
   const [action, setAction] = useState('');
   const [entityType, setEntityType] = useState('');
@@ -364,8 +366,7 @@ export function AuditPage() {
   return (
     <>
       <PageHeader
-        eyebrow="ADMINISTRATION"
-        title="Audit trail"
+        title="Audit Logs"
         description="A chronological record of protected workflow changes."
       />
       <div className="filters">

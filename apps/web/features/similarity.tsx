@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useSession } from '@/providers/session-provider';
 import type { PageResult } from '@/lib/api/contracts';
 import type { Course } from '@/lib/api/domain';
+import { useBanner } from '@/components/banner';
 import { PageHeader, Section, Field, EmptyState, StatusBadge } from '@/components/ui';
 import SpinnerButton from '@/components/upstream/SpinnerButton';
 import Table from '@/components/upstream/Table';
@@ -35,6 +36,7 @@ interface SimilarityCheck {
   resultFiles: { id: string; displayName: string }[];
 }
 export function SimilarityPage() {
+  useBanner({ href: '/dashboard', name: 'Homepage', kind: 'back' });
   const { api } = useSession();
   const action = useAction();
   const [page, setPage] = useState(1);
@@ -50,8 +52,7 @@ export function SimilarityPage() {
   return (
     <>
       <PageHeader
-        eyebrow="FINAL REPORT QUALITY"
-        title="Similarity checks"
+        title="Similarity Check Console"
         description="Record the results of your manual COOPY workflow for each submitted PDF version."
       />
       {action.feedback}

@@ -5,8 +5,10 @@ import { useRef, useState } from 'react';
 import { useSession } from '@/providers/session-provider';
 import type { Criterion, Submission, Offering } from '@/lib/api/domain';
 import type { PageResult } from '@/lib/api/contracts';
+import { useBanner } from '@/components/banner';
 import { PageHeader, Section, Field, EmptyState, StatusBadge } from '@/components/ui';
 import SpinnerButton from '@/components/upstream/SpinnerButton';
+import { ForumMarkdown, NoteField } from './forum-markdown';
 import {
   useResource,
   QueryState,
@@ -118,6 +120,7 @@ function PublishedGrade({ grade }: { grade: GradeRevision }) {
 }
 
 export function GradingPage() {
+  useBanner({ href: '/dashboard', name: 'Homepage', kind: 'back' });
   const offerings = useResource<PageResult<Offering>>('offerings', '/offerings?pageSize=100');
   const [offeringId, setOfferingId] = useState('');
   const chosen = offeringId || offerings.data?.items[0]?.id || '';
@@ -129,8 +132,7 @@ export function GradingPage() {
   return (
     <>
       <PageHeader
-        eyebrow="ASSESSMENT"
-        title="Grading workspace"
+        title="Grading Console"
         description="Review evidence and publish an assessment for the exact submitted version."
       />
       <div className="filters">
@@ -184,6 +186,7 @@ export function GradingPage() {
 }
 
 export function GradingWorkspace({ id }: { id: string }) {
+  useBanner({ href: '/grading', name: 'Grading Console', kind: 'back' });
   const { api } = useSession();
   const action = useAction();
   const query = useResource<GradingContext>(
@@ -234,7 +237,7 @@ export function GradingWorkspace({ id }: { id: string }) {
             {action.feedback}
             <PageHeader
               title={context.submission.project.title}
-              eyebrow="CONSOLIDATED EVIDENCE"
+              eyebrow="Grading evidence"
               actions={<StatusBadge status={context.submission.status} />}
             />
             <div className="button-row" style={{ marginBottom: 20 }}>
@@ -274,22 +277,24 @@ export function GradingWorkspace({ id }: { id: string }) {
                           </p>
                         )}
                         {assignment.review ? (
-                          <>
-                            <p className="review-content">{assignment.review.overallComment}</p>
-                            <h3>Strengths</h3>
-                            <p className="review-content">{assignment.review.strengths}</p>
-                            <h3>Areas for improvement</h3>
-                            <p className="review-content">{assignment.review.weaknesses}</p>
-                            <div className="score-grid">
-                              {assignment.review.responses.map((r, i) => (
-                                <div className="score-item" key={i}>
-                                  {r.title}
-                                  <strong>{r.score}</strong>
-                                  <p>{r.comment}</p>
-                                </div>
-                              ))}
-                            </div>
-                          </>
+                          <div className="note-content">
+                            <NoteField label="Summary" value={assignment.review.overallComment} />
+                            <NoteField label="Strengths" value={assignment.review.strengths} />
+                            <NoteField
+                              label="Areas For Improvement"
+                              value={assignment.review.weaknesses}
+                            />
+                            {assignment.review.responses.map((r, i) => (
+                              <NoteField label={r.title} key={i}>
+                                <span className="note-content-value">{r.score}</span>
+                                {r.comment && (
+                                  <div className="note-content-value markdown-rendered">
+                                    <ForumMarkdown>{r.comment}</ForumMarkdown>
+                                  </div>
+                                )}
+                              </NoteField>
+                            ))}
+                          </div>
                         ) : (
                           <p className="muted small">Review not submitted.</p>
                         )}

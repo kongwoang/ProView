@@ -4426,6 +4426,73 @@
         "tags": ["submissions"]
       }
     },
+    "/api/v1/offerings/{id}/released-feedback": {
+      "get": {
+        "operationId": "SubmissionsController_releasedFeedback",
+        "parameters": [
+          { "name": "id", "required": true, "in": "path", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "" },
+          "400": {
+            "description": "Structured error (when applicable to this operation)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiErrorDto" } }
+            }
+          },
+          "401": {
+            "description": "Structured error (when applicable to this operation)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiErrorDto" } }
+            }
+          },
+          "403": {
+            "description": "Structured error (when applicable to this operation)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiErrorDto" } }
+            }
+          },
+          "404": {
+            "description": "Structured error (when applicable to this operation)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiErrorDto" } }
+            }
+          },
+          "409": {
+            "description": "Structured error (when applicable to this operation)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiErrorDto" } }
+            }
+          },
+          "413": {
+            "description": "Structured error (when applicable to this operation)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiErrorDto" } }
+            }
+          },
+          "429": {
+            "description": "Structured error (when applicable to this operation)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiErrorDto" } }
+            }
+          },
+          "500": {
+            "description": "Structured error (when applicable to this operation)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiErrorDto" } }
+            }
+          },
+          "503": {
+            "description": "Structured error (when applicable to this operation)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiErrorDto" } }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "tags": ["submissions"]
+      }
+    },
     "/api/v1/projects/mine": {
       "get": {
         "operationId": "SubmissionsController_mine",
@@ -4713,6 +4780,8 @@
                 "required": ["file"],
                 "properties": {
                   "file": { "type": "string", "format": "binary" },
+                  "paperByline": { "type": "string", "maxLength": 1000 },
+                  "paperDetails": { "type": "string", "maxLength": 20000 },
                   "changeNote": { "type": "string", "maxLength": 4000 }
                 }
               }
@@ -6279,6 +6348,80 @@
         "tags": ["Review workflow"]
       }
     },
+    "/api/v1/submissions/{id}/rebuttal/reviews/{reviewId}": {
+      "put": {
+        "operationId": "ReviewsController_reply",
+        "parameters": [
+          { "name": "id", "required": true, "in": "path", "schema": { "type": "string" } },
+          { "name": "reviewId", "required": true, "in": "path", "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/ReviewReplyDto" } }
+          }
+        },
+        "responses": {
+          "200": { "description": "" },
+          "400": {
+            "description": "Structured error (when applicable to this operation)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiErrorDto" } }
+            }
+          },
+          "401": {
+            "description": "Structured error (when applicable to this operation)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiErrorDto" } }
+            }
+          },
+          "403": {
+            "description": "Structured error (when applicable to this operation)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiErrorDto" } }
+            }
+          },
+          "404": {
+            "description": "Structured error (when applicable to this operation)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiErrorDto" } }
+            }
+          },
+          "409": {
+            "description": "Structured error (when applicable to this operation)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiErrorDto" } }
+            }
+          },
+          "413": {
+            "description": "Structured error (when applicable to this operation)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiErrorDto" } }
+            }
+          },
+          "429": {
+            "description": "Structured error (when applicable to this operation)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiErrorDto" } }
+            }
+          },
+          "500": {
+            "description": "Structured error (when applicable to this operation)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiErrorDto" } }
+            }
+          },
+          "503": {
+            "description": "Structured error (when applicable to this operation)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ApiErrorDto" } }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "tags": ["Review workflow"]
+      }
+    },
     "/api/v1/rebuttals/{id}/finalize": {
       "post": {
         "operationId": "ReviewsController_finalize",
@@ -6739,7 +6882,15 @@
       },
       "ApproveArchiveDto": {
         "type": "object",
-        "properties": { "submissionVersionId": { "type": "string", "format": "uuid" } },
+        "properties": {
+          "submissionVersionId": { "type": "string", "format": "uuid" },
+          "permissionNote": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 500,
+            "description": "How the author group granted permission for reference reuse. Required for a new approval."
+          }
+        },
         "required": ["submissionVersionId"]
       },
       "RevokeArchiveDto": {
@@ -6880,6 +7031,7 @@
       "StageDto": {
         "type": "object",
         "properties": {
+          "perReviewRebuttal": { "type": "boolean" },
           "name": { "type": "string", "minLength": 1, "maxLength": 120 },
           "sequence": { "type": "number", "minimum": 1, "maximum": 100 },
           "rubricRevisionId": { "type": "string", "format": "uuid" },
@@ -6890,7 +7042,17 @@
           "allowReviews": { "type": "boolean" },
           "allowRebuttal": { "type": "boolean" },
           "requireSimilarityCheck": { "type": "boolean" },
-          "peerReviewCount": { "type": "number", "minimum": 0, "maximum": 20 }
+          "peerReviewCount": { "type": "number", "minimum": 0, "maximum": 20 },
+          "peerFeedbackMode": {
+            "type": "string",
+            "enum": ["COMMENTS_ONLY", "RUBRIC_SCORED"],
+            "default": "COMMENTS_ONLY"
+          },
+          "feedbackAudience": {
+            "type": "string",
+            "enum": ["AUTHOR_GROUP", "OFFERING_MEMBERS"],
+            "default": "AUTHOR_GROUP"
+          }
         },
         "required": [
           "name",
@@ -6907,6 +7069,7 @@
       "StagePatchDto": {
         "type": "object",
         "properties": {
+          "perReviewRebuttal": { "type": "boolean" },
           "name": { "type": "string", "minLength": 1, "maxLength": 120 },
           "sequence": { "type": "number", "minimum": 1, "maximum": 100 },
           "rubricRevisionId": { "type": "string", "format": "uuid" },
@@ -6918,6 +7081,16 @@
           "allowRebuttal": { "type": "boolean" },
           "requireSimilarityCheck": { "type": "boolean" },
           "peerReviewCount": { "type": "number", "minimum": 0, "maximum": 20 },
+          "peerFeedbackMode": {
+            "type": "string",
+            "enum": ["COMMENTS_ONLY", "RUBRIC_SCORED"],
+            "default": "COMMENTS_ONLY"
+          },
+          "feedbackAudience": {
+            "type": "string",
+            "enum": ["AUTHOR_GROUP", "OFFERING_MEMBERS"],
+            "default": "AUTHOR_GROUP"
+          },
           "revision": { "type": "number", "minimum": 0 }
         },
         "required": [
@@ -6963,6 +7136,7 @@
       "ManualAssignmentDto": {
         "type": "object",
         "properties": {
+          "aliasCode": { "type": "string", "pattern": "^[A-Za-z0-9]{1,16}$" },
           "submissionId": { "type": "string", "format": "uuid" },
           "reviewerType": { "type": "string", "enum": ["GROUP", "INSTRUCTOR"] },
           "reviewerGroupId": { "type": "string", "format": "uuid" },
@@ -7035,6 +7209,14 @@
           "rebuttalDeadline": { "type": "string", "format": "date-time" }
         },
         "required": ["revision"]
+      },
+      "ReviewReplyDto": {
+        "type": "object",
+        "properties": {
+          "revision": { "type": "number", "minimum": 0 },
+          "content": { "type": "string", "minLength": 1, "maxLength": 2500 }
+        },
+        "required": ["revision", "content"]
       },
       "RebuttalResponseDto": {
         "type": "object",

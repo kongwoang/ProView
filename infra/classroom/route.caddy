@@ -1,0 +1,5 @@
+	handle /demo-api/v1/* {
+		reverse_proxy classroom:3400 {
+			header_up X-Forwarded-Proto https
+		}
+	}

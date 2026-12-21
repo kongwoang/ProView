@@ -48,6 +48,8 @@ export function assertStage(input: StageDto): void {
   const submit = new Date(input.submissionDeadline).getTime();
   if (!(open < submit))
     throw new BadRequestException('Stage must open before its submission deadline');
+  if (input.perReviewRebuttal && !input.allowRebuttal)
+    throw new BadRequestException('Per-review responses require rebuttal');
   if (input.allowRebuttal && !input.allowReviews)
     throw new BadRequestException('Rebuttal requires reviews');
   if (
@@ -316,8 +318,11 @@ export class CoursesService {
                   : null,
                 allowReviews: stage.allowReviews,
                 allowRebuttal: stage.allowRebuttal,
+                perReviewRebuttal: stage.perReviewRebuttal,
                 requireSimilarityCheck: stage.requireSimilarityCheck,
                 peerReviewCount: stage.peerReviewCount,
+                peerFeedbackMode: stage.peerFeedbackMode,
+                feedbackAudience: stage.feedbackAudience,
               },
             });
           }
@@ -347,6 +352,8 @@ export class CoursesService {
                 allowRebuttal: true,
                 requireSimilarityCheck: index === 1,
                 peerReviewCount: 2,
+                peerFeedbackMode: 'COMMENTS_ONLY',
+                feedbackAudience: 'AUTHOR_GROUP',
               },
             });
           }

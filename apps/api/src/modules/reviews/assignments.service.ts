@@ -349,6 +349,7 @@ export class AssignmentsService {
         reviewerGroupId: input.reviewerGroupId,
         reviewerUserId: input.reviewerUserId,
         required: input.required ?? true,
+        aliasCode: input.aliasCode,
         aliasNumber: Math.max(0, ...prior.map((a) => a.aliasNumber)) + 1,
         assignedById: actor.id,
         previousAssignmentId,

@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { ReviewResponse } from './review-response';
+import { ForumMarkdown, NoteField } from './forum-markdown';
 import { useRef, useState } from 'react';
 import { useSession } from '@/providers/session-provider';
 import type { PageResult } from '@/lib/api/contracts';
@@ -25,7 +27,10 @@ import {
   formText,
   formDate,
   AuthorizedPdf,
+  dueDateStatus,
 } from './shared';
+import { Icon } from '@/components/icon';
+import { useBanner } from '@/components/banner';
 
 interface ReviewView {
   id: string;
@@ -36,6 +41,8 @@ interface ReviewView {
   draftRevision?: ReviewRevision | null;
   submittedRevision: ReviewRevision | null;
   supersededAt: string | null;
+  releasedAt: string | null;
+  reviewCycle: number;
 }
 interface AssignmentItem {
   id: string;
@@ -65,67 +72,135 @@ interface AssignmentReview {
     stageName: string;
     deadline: string | null;
     timezone: string;
+    /** Peer group reviewers on a COMMENTS_ONLY stage write comments without scores. */
+    commentsOnly?: boolean;
+    feedbackAudience?: 'AUTHOR_GROUP' | 'OFFERING_MEMBERS';
   };
   rubric: RubricRevision;
   review: ReviewView | null;
 }
 
+/** Console layout adapted from OpenReview components/webfield/ReviewerConsole.js,
+ * NoteSummary.js and components/Tabs.js (AGPL-3.0-or-later). */
 export function ReviewsPage() {
   const query = useResource<{ items: AssignmentItem[] }>('assignments', '/reviewer-assignments');
+  const [tab, setTab] = useState<'assigned' | 'tasks'>('assigned');
+  useBanner({ href: '/dashboard', name: 'Homepage', kind: 'back' });
+  const reviewLink = (assignment: AssignmentItem) =>
+    assignment.status === 'SUBMITTED'
+      ? 'Read Official Review'
+      : assignment.status === 'IN_PROGRESS'
+        ? 'Edit Official Review'
+        : 'Submit Official Review';
   return (
     <>
       <PageHeader
-        title="Your reviews"
-        description="Read the assigned version, use the rubric, and share constructive feedback."
+        title="Reviewer Console"
+        description="Projects assigned to your team for review. Read the assigned PDF version, score each rubric criterion and submit your review before the deadline. Declare a conflict of interest from the review page if you cannot review a project fairly."
       />
-      <Section title="Review assignments">
+      <div className="tabs" role="tablist" aria-label="Reviewer console">
+        <button
+          role="tab"
+          aria-selected={tab === 'assigned'}
+          className={`tab ${tab === 'assigned' ? 'active' : ''}`}
+          onClick={() => setTab('assigned')}
+        >
+          Assigned Projects
+        </button>
+        <button
+          role="tab"
+          aria-selected={tab === 'tasks'}
+          className={`tab ${tab === 'tasks' ? 'active' : ''}`}
+          onClick={() => setTab('tasks')}
+        >
+          Reviewer Tasks
+        </button>
+      </div>
+      <div className="tab-pane" role="tabpanel">
         <QueryState query={query}>
-          {(data) =>
-            data.items.length ? (
+          {(data) => {
+            if (!data.items.length)
+              return <p className="empty-message">No assigned projects to display at this time</p>;
+            if (tab === 'tasks')
+              return (
+                <ul className="submissions-list task-list">
+                  {data.items
+                    .filter((a) => ['ASSIGNED', 'IN_PROGRESS', 'SUBMITTED'].includes(a.status))
+                    .map((assignment) => (
+                      <li
+                        key={assignment.id}
+                        className={`note${assignment.status === 'SUBMITTED' ? ' completed' : ''}`}
+                      >
+                        <h4>
+                          <Link prefetch={false} href={`/reviews/${assignment.id}`}>
+                            {assignment.stageName} Official Review
+                          </Link>
+                          {assignment.status === 'SUBMITTED' ? (
+                            <span className="completed-date">Completed</span>
+                          ) : (
+                            <span className={`duedate ${dueDateStatus(assignment.deadline)}`}>
+                              Due: {dateTime(assignment.deadline, assignment.timezone)}
+                            </span>
+                          )}
+                        </h4>
+                        <div className="parent-title">
+                          <Icon name="share-alt" />
+                          <span className="title">{assignment.projectTitle}</span>
+                        </div>
+                      </li>
+                    ))}
+                </ul>
+              );
+            return (
               <Table
                 caption="Review assignments"
+                className="console-table"
                 headings={[
-                  { id: 'title', content: 'Project' },
-                  { id: 'deadline', content: 'Deadline' },
-                  { id: 'status', content: 'Status' },
-                  { id: 'actions', content: 'Actions' },
+                  { id: 'number', content: '#', width: '55px' },
+                  { id: 'title', content: 'Project Summary', width: '40%' },
+                  { id: 'review', content: 'Your Review' },
+                  { id: 'status', content: 'Review Status', width: '22%' },
                 ]}
               >
-                {data.items.map((assignment) => (
+                {data.items.map((assignment, index) => (
                   <tr key={assignment.id}>
                     <td>
-                      <strong>{assignment.projectTitle}</strong>
-                      <p>
-                        {assignment.stageName} · {assignment.reviewerLabel}
-                      </p>
+                      <strong className="note-number">{index + 1}</strong>
                     </td>
-                    <td>{dateTime(assignment.deadline, assignment.timezone)}</td>
+                    <td>
+                      <div className="note console-summary">
+                        <h4>
+                          <Link prefetch={false} href={`/reviews/${assignment.id}`}>
+                            {assignment.projectTitle}
+                          </Link>
+                        </h4>
+                        <div className="note-authors">{assignment.stageName}</div>
+                        <p className="text-muted">Reviewing as {assignment.reviewerLabel}</p>
+                      </div>
+                    </td>
+                    <td>
+                      {['ASSIGNED', 'IN_PROGRESS', 'SUBMITTED'].includes(assignment.status) ? (
+                        <Link prefetch={false} href={`/reviews/${assignment.id}`}>
+                          {reviewLink(assignment)}
+                        </Link>
+                      ) : (
+                        <span className="text-muted">No action available</span>
+                      )}
+                    </td>
                     <td>
                       <StatusBadge status={assignment.status} />
-                    </td>
-                    <td>
-                      {['ASSIGNED', 'IN_PROGRESS', 'SUBMITTED'].includes(assignment.status) && (
-                        <Link
-                          prefetch={false}
-                          className="button secondary"
-                          href={`/reviews/${assignment.id}`}
-                        >
-                          {assignment.status === 'SUBMITTED' ? 'View review' : 'Open review'} →
-                        </Link>
-                      )}
+                      <p>
+                        {assignment.status === 'SUBMITTED' ? 'Submitted · ' : 'Due '}
+                        {dateTime(assignment.deadline, assignment.timezone)}
+                      </p>
                     </td>
                   </tr>
                 ))}
               </Table>
-            ) : (
-              <EmptyState
-                title="No assigned reviews yet"
-                description="Your instructor will assign your team a project to review."
-              />
-            )
-          }
+            );
+          }}
         </QueryState>
-      </Section>
+      </div>
     </>
   );
 }
@@ -138,6 +213,7 @@ export function ReviewEditorPage({ id }: { id: string }) {
     `/reviewer-assignments/${id}/review`,
   );
   const [showPdf, setShowPdf] = useState(true);
+  useBanner({ href: '/reviews', name: 'Reviewer Console', kind: 'back' });
   const [coi, setCoi] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const draftRevisionRef = useRef<number | null>(null);
@@ -149,6 +225,7 @@ export function ReviewEditorPage({ id }: { id: string }) {
         const revision = draft ?? submitted;
         const editable = !!draft || !submitted;
         if (draftRevisionRef.current === null) draftRevisionRef.current = draft?.revision ?? 0;
+        const commentsOnly = !!data.assignment.commentsOnly;
         async function save(submit = false) {
           const form = formRef.current;
           if (!form || !form.reportValidity()) return;
@@ -169,11 +246,11 @@ export function ReviewEditorPage({ id }: { id: string }) {
                   strengths: formText(f, 'strengths'),
                   weaknesses: formText(f, 'weaknesses'),
                   overallComment: formText(f, 'overallComment'),
-                  ...(formText(f, 'recommendation')
+                  ...(!commentsOnly && formText(f, 'recommendation')
                     ? { recommendation: formText(f, 'recommendation') }
                     : {}),
                   responses: data.rubric.criteria
-                    .filter((c) => formText(f, `score-${c.id}`) !== '')
+                    .filter((c) => !commentsOnly && formText(f, `score-${c.id}`) !== '')
                     .map((c) => ({
                       criterionId: c.id,
                       score: Number(f.get(`score-${c.id}`)),
@@ -193,30 +270,44 @@ export function ReviewEditorPage({ id }: { id: string }) {
         }
         return (
           <>
-            <PageHeader
-              eyebrow={`${data.assignment.stageName} · REVIEW ASSIGNMENT`}
-              title={data.assignment.projectTitle}
-              description={`Due ${dateTime(data.assignment.deadline, data.assignment.timezone)} · Your review is bound to the assigned PDF version.`}
-              actions={<StatusBadge status={data.assignment.status} />}
-            />
-            {action.feedback}
-            <div className="button-row" style={{ marginBottom: 20 }}>
-              <Link
-                prefetch={false}
-                className="button secondary"
-                href={`/submissions/${data.assignment.submissionId}`}
-              >
-                Submission workspace
-              </Link>
-              <button className="button secondary" onClick={() => setShowPdf(!showPdf)}>
-                {showPdf ? 'Hide' : 'Show'} document
-              </button>
-              {editable && (
-                <button className="text-button" onClick={() => setCoi(!coi)}>
-                  Declare conflict of interest
-                </button>
-              )}
+            <div className="or-forum">
+              <article className="forum-paper">
+                <div className="paper-title">
+                  <h1>{data.assignment.projectTitle}</h1>
+                  <button
+                    onClick={() => setShowPdf(!showPdf)}
+                    aria-label={showPdf ? 'Hide document' : 'Show document'}
+                  >
+                    PDF
+                  </button>
+                </div>
+                <h3 className="authors">Anonymous authors</h3>
+                <div className="paper-meta">
+                  <span>{data.assignment.stageName}</span>
+                  <span
+                    className={`duedate ${submitted ? '' : dueDateStatus(data.assignment.deadline)}`}
+                  >
+                    Due: {dateTime(data.assignment.deadline, data.assignment.timezone)}
+                  </span>
+                  <StatusBadge status={data.assignment.status} />
+                  <Link prefetch={false} href={`/submissions/${data.assignment.submissionId}`}>
+                    Submission workspace
+                  </Link>
+                  <button onClick={() => setShowPdf(!showPdf)}>
+                    {showPdf ? 'Hide' : 'Show'} document
+                  </button>
+                  {editable && (
+                    <button onClick={() => setCoi(!coi)}>Declare conflict of interest</button>
+                  )}
+                </div>
+                <p>
+                  <strong>Instructions:</strong> Your review is bound to the assigned PDF version.
+                  Drafts are shared with your review team; the submitted revision is final unless an
+                  instructor authorizes a correction.
+                </p>
+              </article>
             </div>
+            {action.feedback}
             {coi && (
               <Section title="Conflict of interest">
                 <form
@@ -256,7 +347,15 @@ export function ReviewEditorPage({ id }: { id: string }) {
                   />
                 </Section>
               )}
-              <Section title={editable ? 'Your review draft' : 'Submitted review'}>
+              <Section
+                title={editable ? 'Your review draft' : 'Submitted review'}
+                className="note-editor"
+              >
+                {editable && (
+                  <p className="required-hint">
+                    <span>*</span> denotes a required field
+                  </p>
+                )}
                 <form
                   ref={formRef}
                   key={revision?.id ?? 'new'}
@@ -271,42 +370,62 @@ export function ReviewEditorPage({ id }: { id: string }) {
                     style={{ border: 0, padding: 0, margin: 0 }}
                   >
                     <div className="form-stack">
-                      {data.rubric.criteria.map((criterion) => {
-                        const response = revision?.responses.find(
-                          (r) => r.criterionId === criterion.id,
-                        );
-                        return (
-                          <div className="panel" key={criterion.id}>
-                            <Field
-                              label={`${criterion.title} (${criterion.scoreMin}–${criterion.scoreMax})`}
-                              help={criterion.description}
-                            >
-                              <input
-                                name={`score-${criterion.id}`}
-                                type="number"
-                                step="0.01"
-                                min={Number(criterion.scoreMin)}
-                                max={Number(criterion.scoreMax)}
-                                defaultValue={response?.score ?? ''}
-                              />
-                            </Field>
-                            <Field label="Criterion feedback">
-                              <textarea
-                                name={`comment-${criterion.id}`}
-                                maxLength={10000}
-                                defaultValue={response?.comment}
-                              />
-                            </Field>
-                            <p className="small muted">
-                              Weight: {criterion.weight}.{' '}
-                              {criterion.required
-                                ? 'Score required for final submission.'
-                                : 'Optional criterion.'}{' '}
-                              {criterion.requireComment ? 'Comment required.' : ''}
-                            </p>
-                          </div>
-                        );
-                      })}
+                      {commentsOnly && (
+                        <div className="comments-only-guidance" role="note">
+                          <strong>Comments-only peer feedback.</strong> Write constructive comments
+                          for the authors; peer reviewers do not award scores and peer feedback
+                          never counts toward the official grade. Use the rubric criteria below as
+                          guidance.
+                          {data.rubric.criteria.length > 0 && (
+                            <ul>
+                              {data.rubric.criteria.map((criterion) => (
+                                <li key={criterion.id}>
+                                  <strong>{criterion.title}</strong>
+                                  {criterion.description ? ` — ${criterion.description}` : ''}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      )}
+                      {!commentsOnly &&
+                        data.rubric.criteria.map((criterion) => {
+                          const response = revision?.responses.find(
+                            (r) => r.criterionId === criterion.id,
+                          );
+                          return (
+                            <div className="criterion-block" key={criterion.id}>
+                              <Field
+                                label={`${criterion.title} (${criterion.scoreMin}–${criterion.scoreMax})`}
+                                help={criterion.description}
+                                required={criterion.required}
+                              >
+                                <input
+                                  name={`score-${criterion.id}`}
+                                  type="number"
+                                  step="0.01"
+                                  min={Number(criterion.scoreMin)}
+                                  max={Number(criterion.scoreMax)}
+                                  defaultValue={response?.score ?? ''}
+                                />
+                              </Field>
+                              <Field label="Criterion feedback" required={criterion.requireComment}>
+                                <textarea
+                                  name={`comment-${criterion.id}`}
+                                  maxLength={10000}
+                                  defaultValue={response?.comment}
+                                />
+                              </Field>
+                              <p className="small muted">
+                                Weight: {criterion.weight}.{' '}
+                                {criterion.required
+                                  ? 'Score required for final submission.'
+                                  : 'Optional criterion.'}{' '}
+                                {criterion.requireComment ? 'Comment required.' : ''}
+                              </p>
+                            </div>
+                          );
+                        })}
                       <Field label="Strengths">
                         <textarea
                           name="strengths"
@@ -321,15 +440,23 @@ export function ReviewEditorPage({ id }: { id: string }) {
                           defaultValue={revision?.weaknesses}
                         />
                       </Field>
-                      <Field label="Overall comments">
+                      <Field
+                        label="Overall comments"
+                        required={!commentsOnly && data.rubric.requireOverallComment}
+                        help={
+                          commentsOnly
+                            ? 'At least one of strengths, areas for improvement or overall comments is required.'
+                            : undefined
+                        }
+                      >
                         <textarea
                           name="overallComment"
                           maxLength={15000}
                           defaultValue={revision?.overallComment}
                         />
                       </Field>
-                      {data.rubric.recommendationOptions.length > 0 && (
-                        <Field label="Recommendation">
+                      {!commentsOnly && data.rubric.recommendationOptions.length > 0 && (
+                        <Field label="Recommendation" required={data.rubric.requireRecommendation}>
                           <select
                             name="recommendation"
                             defaultValue={revision?.recommendation ?? ''}
@@ -456,6 +583,16 @@ export function SubmissionReviews({ submission }: { submission: Submission }) {
                   ) : (
                     <p className="muted small">Review not submitted yet.</p>
                   )}
+                  {submission.stage.perReviewRebuttal &&
+                    review.releasedAt &&
+                    review.reviewCycle === submission.reviewCycle &&
+                    !review.supersededAt && (
+                      <ReviewResponse
+                        submissionId={submission.id}
+                        reviewId={review.id}
+                        label={review.reviewerLabel}
+                      />
+                    )}
                   {staff && review.submittedRevision && !review.draftRevision && (
                     <button className="text-button" onClick={() => setCorrection(review.id)}>
                       Authorize correction
@@ -510,26 +647,29 @@ export function SubmissionReviews({ submission }: { submission: Submission }) {
 
 function ReviewContent({ revision }: { revision: ReviewRevision }) {
   return (
-    <>
-      <div className="score-grid">
-        {revision.responses.map((response) => (
-          <div key={response.criterionId} className="score-item">
-            {response.criterionTitle ?? response.criterion?.title ?? 'Criterion'}
-            <strong>{response.score}</strong>
-            <p>{response.comment}</p>
-          </div>
-        ))}
-      </div>
-      <h3>Strengths</h3>
-      <p className="review-content">{revision.strengths || '—'}</p>
-      <h3>Areas for improvement</h3>
-      <p className="review-content">{revision.weaknesses || '—'}</p>
-      <h3>Overall comments</h3>
-      <p className="review-content">{revision.overallComment || '—'}</p>
+    <div className="note-content">
+      {revision.responses.map((response) => (
+        <NoteField
+          key={response.criterionId}
+          label={response.criterionTitle ?? response.criterion?.title ?? 'Criterion'}
+        >
+          <span className="note-content-value">{response.score}</span>
+          {response.comment && (
+            <div className="note-content-value markdown-rendered">
+              <ForumMarkdown>{response.comment}</ForumMarkdown>
+            </div>
+          )}
+        </NoteField>
+      ))}
+      <NoteField label="Strengths" value={revision.strengths || '—'} />
+      <NoteField label="Areas For Improvement" value={revision.weaknesses || '—'} />
+      <NoteField label="Overall Comments" value={revision.overallComment || '—'} />
       {revision.recommendation && (
-        <p className="inline-info">Recommendation: {revision.recommendation}</p>
+        <NoteField label="Recommendation">
+          <span className="note-content-value">{revision.recommendation}</span>
+        </NoteField>
       )}
-    </>
+    </div>
   );
 }
 
@@ -543,6 +683,7 @@ interface AssignmentPlan {
   unmetDemand: { submissionId: string; missing: number }[];
 }
 export function ReviewManagementPage() {
+  useBanner({ href: '/dashboard', name: 'Homepage', kind: 'back' });
   const { api } = useSession();
   const action = useAction();
   const [offeringId, setOfferingId] = useState('');
@@ -566,8 +707,7 @@ export function ReviewManagementPage() {
   return (
     <>
       <PageHeader
-        eyebrow="REVIEW COORDINATION"
-        title="Review management"
+        title="Review Management Console"
         description="Balance review workloads, resolve conflicts, and monitor progress."
       />
       {action.feedback}

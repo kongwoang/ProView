@@ -1,12 +1,13 @@
 'use client';
 
+// Homepage layout adapted from OpenReview app/(Home)/page.js, OpenVenues.js, VenueList.js,
+// VenueListItem.js, _ActiveVenueConsole and Home.module.scss (AGPL-3.0-or-later).
 import Link from 'next/link';
 import { useSession } from '@/providers/session-provider';
-import { PageHeader, Section, EmptyState, StatusBadge } from '@/components/ui';
-import Table from '@/components/upstream/Table';
+import { Icon } from '@/components/icon';
 import { useResource, QueryState, dateTime } from './shared';
 
-interface Dashboard {
+export interface Dashboard {
   offerings: {
     id: string;
     role: string;
@@ -52,271 +53,167 @@ interface Dashboard {
   };
 }
 
+interface Console {
+  title: string;
+  href: string;
+  note?: string;
+}
+
+function plural(count: number, one: string, many = `${one}s`) {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+function consolesFor(role: string, data: Dashboard): Console[] {
+  if (role === 'ADMIN')
+    return [
+      {
+        title: 'User Accounts',
+        href: '/admin/users',
+        note: plural(data.counts.users ?? 0, 'account'),
+      },
+      {
+        title: 'Course Catalog',
+        href: '/admin/courses',
+        note: plural(data.counts.courses ?? 0, 'course'),
+      },
+      { title: 'Audit Logs', href: '/admin/audit', note: 'Recorded workflow changes' },
+    ];
+  if (role === 'INSTRUCTOR')
+    return [
+      {
+        title: 'Course Offerings',
+        href: '/courses',
+        note: plural(data.counts.activeOfferings, 'active offering'),
+      },
+      {
+        title: 'Review Management Console',
+        href: '/review-management',
+        note: plural(data.counts.pendingConflicts, 'pending conflict'),
+      },
+      {
+        title: 'Grading Console',
+        href: '/grading',
+        note: plural(
+          data.counts.gradingQueue,
+          'submission awaiting a grade',
+          'submissions awaiting a grade',
+        ),
+      },
+      {
+        title: 'Similarity Check Console',
+        href: '/similarity-checks',
+        note: plural(data.counts.pendingSimilarity, 'open check'),
+      },
+      { title: 'Reference Archive', href: '/archive', note: 'Approved reports' },
+    ];
+  return [
+    {
+      title: 'Author Console',
+      href: '/projects',
+      note: plural(data.projects.length, 'project'),
+    },
+    {
+      title: 'Reviewer Console',
+      href: '/reviews',
+      note: plural(data.counts.assignedReviews, 'assigned review'),
+    },
+    {
+      title: 'Course Offerings',
+      href: '/courses',
+      note: plural(data.counts.activeOfferings, 'active course'),
+    },
+    { title: 'Reference Archive', href: '/archive', note: 'Approved reports from earlier cohorts' },
+  ];
+}
+
 export function DashboardPage() {
   const { user } = useSession();
   const query = useResource<Dashboard>('dashboard', '/dashboard');
-  const student = user?.role === 'STUDENT';
-  const admin = user?.role === 'ADMIN';
   return (
-    <>
-      <PageHeader
-        title="Overview"
-        description={`Welcome, ${user?.displayName ?? 'there'}. ${admin ? 'Manage accounts, course identities and audit records.' : 'Your courses, assignments and deadlines are listed below.'}`}
-        actions={
-          <span className="muted small">
-            {new Intl.DateTimeFormat('en-GB', {
-              weekday: 'long',
-              day: 'numeric',
-              month: 'long',
-              year: 'numeric',
-            }).format(new Date())}
-          </span>
-        }
-      />
+    <div className="home">
+      <h1 className="sr-only">ProView home</h1>
       <QueryState query={query}>
-        {(data) => (
-          <>
-            <div className={`stats-grid ${admin ? 'admin-stats' : ''}`}>
-              {(admin
-                ? [
-                    {
-                      label: 'User accounts',
-                      value: data.counts.users,
-                      note: 'Manage accounts and roles',
-                      href: '/admin/users',
-                    },
-                    {
-                      label: 'Course catalog',
-                      value: data.counts.courses,
-                      note: 'Manage course identities',
-                      href: '/admin/courses',
-                    },
-                    {
-                      label: 'New updates',
-                      value: data.notifications.unread,
-                      note: 'Unread notifications',
-                      href: '/notifications',
-                    },
-                  ]
-                : [
-                    {
-                      label: 'Active courses',
-                      value: data.counts.activeOfferings,
-                      note: 'Your current offerings',
-                      href: '/courses',
-                    },
-                    {
-                      label: 'Assigned reviews',
-                      value: data.counts.assignedReviews,
-                      note: 'Your review assignments',
-                      href: student ? '/reviews' : '/review-management',
-                    },
-                    {
-                      label: student ? 'My projects' : 'Awaiting grades',
-                      value: student ? data.projects.length : data.counts.gradingQueue,
-                      note: student ? 'Your project groups' : 'Projects to evaluate',
-                      href: student ? '/projects' : '/grading',
-                    },
-                    {
-                      label: student ? 'New updates' : 'Similarity queue',
-                      value: student ? data.notifications.unread : data.counts.pendingSimilarity,
-                      note: student ? 'Unread notifications' : 'Manual checks to complete',
-                      href: student ? '/notifications' : '/similarity-checks',
-                    },
-                  ]
-              ).map((stat) => (
-                <Link
-                  className="stat-card"
-                  style={{ color: 'inherit', textDecoration: 'none' }}
-                  href={stat.href}
-                  key={stat.label}
-                >
-                  <span className="stat-value">{stat.value ?? 0}</span>
-                  <span className="stat-label">{stat.label}</span>
-                </Link>
-              ))}
-            </div>
-            {admin ? (
-              <Section title="Administration">
-                {[
-                  {
-                    href: '/admin/users',
-                    title: 'User accounts',
-                    description: 'Create accounts, update roles and manage access.',
-                  },
-                  {
-                    href: '/admin/courses',
-                    title: 'Course catalog',
-                    description: 'Maintain reusable course identities for semester offerings.',
-                  },
-                  {
-                    href: '/admin/audit',
-                    title: 'Audit logs',
-                    description: 'Inspect recorded changes to protected workflows.',
-                  },
-                ].map((tool) => (
-                  <div className="list-row" key={tool.href}>
-                    <div className="row-content">
-                      <h3>
-                        <Link href={tool.href}>{tool.title}</Link>
-                      </h3>
-                      <p className="muted">{tool.description}</p>
-                    </div>
-                  </div>
-                ))}
-              </Section>
-            ) : (
-              <div className="content-grid">
-                <div>
-                  <Section
-                    title={student ? 'Your current projects' : 'Course spaces'}
-                    actions={
-                      <Link href={student ? '/projects' : '/courses'} className="link-arrow">
-                        View all →
-                      </Link>
-                    }
-                  >
-                    {student ? (
-                      data.projects.length ? (
-                        data.projects.slice(0, 5).map((project) => (
-                          <article className="project-card" key={project.id}>
-                            <h3>
-                              <Link prefetch={false} href={`/projects/${project.id}`}>
-                                {project.title}
-                              </Link>
-                            </h3>
-                            <p className="meta">{project.group.name}</p>
-                            <p className="eyebrow">
-                              {project.offering.course.code} · {project.offering.semester}
-                            </p>
-                            <footer>
-                              <Link
-                                prefetch={false}
-                                className="link-arrow"
-                                href={`/projects/${project.id}`}
-                              >
-                                Open project →
-                              </Link>
-                            </footer>
-                          </article>
-                        ))
-                      ) : (
-                        <EmptyState
-                          title="Your projects will appear here"
-                          description="Join a course group to start your first project."
-                        />
-                      )
-                    ) : data.offerings.length ? (
-                      data.offerings.slice(0, 5).map((offering) => (
-                        <div className="list-row" key={offering.id}>
-                          <span className="avatar">{offering.course.code.slice(0, 2)}</span>
-                          <div className="row-content">
-                            <h3>
-                              <Link prefetch={false} href={`/offerings/${offering.id}`}>
-                                {offering.course.title}
-                              </Link>
-                            </h3>
-                            <p className="muted">
-                              {offering.course.code} · {offering.semester} {offering.academicYear}
-                            </p>
-                          </div>
-                          <StatusBadge status={offering.status} />
-                        </div>
-                      ))
-                    ) : (
-                      <EmptyState
-                        title="No active course memberships"
-                        description="Create a course offering or use the administration tools to get started."
-                      />
-                    )}
-                  </Section>
-                  <Section
-                    title="Reviews assigned to you"
-                    actions={
-                      <Link className="link-arrow" href="/reviews">
-                        All reviews →
-                      </Link>
-                    }
-                  >
-                    {data.assignedReviews.length ? (
-                      <Table
-                        caption="Your assigned reviews"
-                        headings={[
-                          { id: 'project', content: 'Project' },
-                          { id: 'deadline', content: 'Due' },
-                          { id: 'status', content: 'Status' },
-                        ]}
-                      >
-                        {data.assignedReviews.slice(0, 5).map((assignment) => (
-                          <tr key={assignment.id}>
-                            <td>
-                              <Link prefetch={false} href={`/reviews/${assignment.id}`}>
-                                {assignment.projectTitle}
-                              </Link>
-                              <p>{assignment.stageName}</p>
-                            </td>
-                            <td className="small">
-                              {dateTime(assignment.reviewDeadline, assignment.timezone)}
-                            </td>
-                            <td>
-                              <StatusBadge status={assignment.status} />
-                            </td>
-                          </tr>
-                        ))}
-                      </Table>
-                    ) : (
-                      <EmptyState
-                        title="No reviews waiting"
-                        description="Your assigned reviews will show up here when they are ready."
-                      />
-                    )}
-                  </Section>
-                </div>
-                <div>
-                  <Section title="Upcoming deadlines">
-                    {data.upcomingDeadlines.length ? (
-                      data.upcomingDeadlines.slice(0, 7).map((deadline) => (
-                        <div className="list-row" key={`${deadline.stageId}:${deadline.type}`}>
-                          <div className="deadline-date">
-                            {new Intl.DateTimeFormat('en', {
-                              day: 'numeric',
-                              timeZone: deadline.timezone,
-                            }).format(new Date(deadline.at))}
-                            <small>
-                              {new Intl.DateTimeFormat('en', {
-                                month: 'short',
-                                timeZone: deadline.timezone,
-                              }).format(new Date(deadline.at))}
-                            </small>
-                          </div>
-                          <div className="row-content">
-                            <h3>
+        {(data) => {
+          const open = data.upcomingDeadlines.filter((d) => d.type === 'Submission');
+          const consoles = consolesFor(user?.role ?? 'STUDENT', data);
+          return (
+            <>
+              <div className="home-columns">
+                <section id="active-consoles" aria-labelledby="active-consoles-heading">
+                  <h1 id="active-consoles-heading">Your Active Consoles</h1>
+                  <hr className="small" />
+                  <ul className="conferences">
+                    {consoles.map((item) => (
+                      <li key={item.href}>
+                        <h2>
+                          <Link prefetch={false} href={item.href}>
+                            {item.title}
+                          </Link>
+                        </h2>
+                        {item.note && <p className="text-muted">{item.note}</p>}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+                {user?.role !== 'ADMIN' && (
+                  <section id="open-venues" aria-labelledby="open-venues-heading">
+                    <h1 id="open-venues-heading">Open for Submissions</h1>
+                    <hr className="small" />
+                    {open.length ? (
+                      <ul className="conferences">
+                        {open.map((deadline) => (
+                          <li key={`${deadline.stageId}:${deadline.type}`}>
+                            <h2>
                               <Link prefetch={false} href={`/offerings/${deadline.offeringId}`}>
-                                {deadline.stageName}
+                                {deadline.courseCode} {deadline.stageName}
                               </Link>
-                            </h3>
-                            <p className="muted">
-                              {deadline.courseCode} · {deadline.type.toLowerCase()}
+                            </h2>
+                            <p>
+                              <Icon name="time" />
+                              Due {dateTime(deadline.at, deadline.timezone)}
                             </p>
-                            <p className="muted small">
-                              {dateTime(deadline.at, deadline.timezone)}
-                            </p>
-                          </div>
-                        </div>
-                      ))
+                          </li>
+                        ))}
+                      </ul>
                     ) : (
-                      <EmptyState
-                        title="No upcoming deadlines"
-                        description="No upcoming course deadlines."
-                      />
+                      <p className="empty-message">
+                        There are currently no open submission stages.
+                      </p>
                     )}
-                  </Section>
-                </div>
+                  </section>
+                )}
               </div>
-            )}
-          </>
-        )}
+              {user?.role !== 'ADMIN' && (
+                <section id="active-venues" aria-labelledby="active-venues-heading">
+                  <h1 id="active-venues-heading">Active Courses</h1>
+                  <hr className="small" />
+                  {data.offerings.length ? (
+                    <ul className="conferences">
+                      {data.offerings.map((offering) => (
+                        <li key={offering.id}>
+                          <h2>
+                            <Link prefetch={false} href={`/offerings/${offering.id}`}>
+                              {offering.course.title}
+                            </Link>
+                          </h2>
+                          <p className="text-muted">
+                            {offering.course.code} · {offering.semester} {offering.academicYear}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="empty-message">There are currently no active courses.</p>
+                  )}
+                  <p className="mt-2">
+                    <Link href="/courses">View all courses</Link>
+                  </p>
+                </section>
+              )}
+            </>
+          );
+        }}
       </QueryState>
-    </>
+    </div>
   );
 }

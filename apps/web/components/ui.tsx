@@ -4,6 +4,7 @@ import { cloneElement, isValidElement, useId, type ReactNode } from 'react';
 import { ApiError } from '@/lib/api/client';
 import Alert from './upstream/Alert';
 
+/** Console header adapted from OpenReview components/webfield/BasicHeader.js (AGPL-3.0-or-later). */
 export function PageHeader({
   eyebrow,
   title,
@@ -16,11 +17,15 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="page-header">
+    <header className="page-header" id="header">
       <div>
-        {eyebrow && <p className="eyebrow">{eyebrow}</p>}
         <h1>{title}</h1>
-        {description && <p className="muted">{description}</p>}
+        {eyebrow && <h3 className="eyebrow">{eyebrow}</h3>}
+        {description && (
+          <div className="description">
+            <p>{description}</p>
+          </div>
+        )}
       </div>
       {actions && <div className="button-row">{actions}</div>}
     </header>
@@ -38,11 +43,8 @@ export function EmptyState({
 }) {
   return (
     <div className="empty-state">
-      <span className="empty-mark" aria-hidden="true">
-        ◇
-      </span>
       <h3>{title}</h3>
-      <p className="muted">{description}</p>
+      <p className="empty-message">{description}</p>
       {action}
     </div>
   );
@@ -96,13 +98,17 @@ export function Section({
   title,
   actions,
   children,
+  id,
+  className = '',
 }: {
   title: string;
   actions?: ReactNode;
   children: ReactNode;
+  id?: string;
+  className?: string;
 }) {
   return (
-    <section className="panel">
+    <section className={`panel ${className}`} id={id}>
       <div className="section-heading">
         <h2>{title}</h2>
         {actions}
@@ -112,27 +118,51 @@ export function Section({
   );
 }
 
+/** Field header adapted from OpenReview components/EditorComponents/EditorComponentHeader.js:
+ * title, required marker and description precede the control. */
 export function Field({
   label,
   children,
   help,
+  required,
 }: {
   label: string;
   children: ReactNode;
   help?: string;
+  /** Show the required marker when submission (not draft saving) requires a value. */
+  required?: boolean;
 }) {
   const generatedId = useId();
-  const id = isValidElement<{ id?: string }>(children)
-    ? (children.props.id ?? generatedId)
-    : generatedId;
-  const control = isValidElement<{ id?: string }>(children)
-    ? cloneElement(children, { id })
+  const element = isValidElement<{ id?: string; required?: boolean; 'aria-describedby'?: string }>(
+    children,
+  )
+    ? children
+    : null;
+  const id = element?.props.id ?? generatedId;
+  const helpId = help ? `${id}-description` : undefined;
+  const control = element
+    ? cloneElement(element, {
+        id,
+        'aria-describedby':
+          [element.props['aria-describedby'], helpId].filter(Boolean).join(' ') || undefined,
+      })
     : children;
   return (
     <div className="field">
-      <label htmlFor={id}>{label}</label>
+      <div className="field-title">
+        <label htmlFor={id}>{label}</label>
+        {(required ?? element?.props.required) && (
+          <span className="required-field" aria-hidden="true">
+            *
+          </span>
+        )}
+      </div>
+      {help && (
+        <small className="field-description" id={helpId}>
+          {help}
+        </small>
+      )}
       {control}
-      {help && <small className="muted">{help}</small>}
     </div>
   );
 }

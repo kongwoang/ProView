@@ -25,6 +25,16 @@ export interface RubricRevision {
   requireOverallComment: boolean;
   criteria: Criterion[];
 }
+export type PeerFeedbackMode = 'COMMENTS_ONLY' | 'RUBRIC_SCORED';
+export type FeedbackAudience = 'AUTHOR_GROUP' | 'OFFERING_MEMBERS';
+export const peerFeedbackModeLabel: Record<PeerFeedbackMode, string> = {
+  COMMENTS_ONLY: 'Comments only',
+  RUBRIC_SCORED: 'Comments with advisory rubric scores',
+};
+export const feedbackAudienceLabel: Record<FeedbackAudience, string> = {
+  AUTHOR_GROUP: 'Author group only',
+  OFFERING_MEMBERS: 'All members of this offering',
+};
 export interface Stage {
   id: string;
   name: string;
@@ -35,8 +45,13 @@ export interface Stage {
   rebuttalDeadline: string | null;
   allowReviews: boolean;
   allowRebuttal: boolean;
+  perReviewRebuttal?: boolean;
   requireSimilarityCheck: boolean;
   peerReviewCount: number;
+  /** COMMENTS_ONLY: constructive comments without student scores (default). */
+  peerFeedbackMode?: PeerFeedbackMode;
+  /** OFFERING_MEMBERS: released feedback is readable by the whole offering. */
+  feedbackAudience?: FeedbackAudience;
   revision: number;
   rubricRevisionId: string;
   rubricRevision: RubricRevision;
@@ -87,6 +102,8 @@ export interface Project {
   stages?: Stage[];
 }
 export interface SubmissionVersion {
+  paperByline?: string | null;
+  paperDetails?: string | null;
   id: string;
   versionNumber: number;
   changeNote: string;
@@ -94,6 +111,9 @@ export interface SubmissionVersion {
   file?: { displayName: string; sizeBytes: number; sha256: string };
 }
 export interface Submission {
+  /** COURSE_READER: a classmate reading course-visible released feedback. */
+  viewerContext?: 'STAFF' | 'AUTHOR' | 'REVIEWER' | 'COURSE_READER';
+  reviewCycle: number;
   id: string;
   projectId: string;
   stageId: string;

@@ -5,14 +5,16 @@ export default function Table({
   headings,
   children,
   caption,
+  className = '',
 }: {
   headings: { id: string; content: ReactNode; width?: string }[];
   children: ReactNode;
   caption: string;
+  className?: string;
 }) {
   return (
     <div className="table-scroll">
-      <table className="table">
+      <table className={`table ${className}`}>
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr>

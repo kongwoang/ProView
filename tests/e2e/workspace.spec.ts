@@ -11,7 +11,13 @@ async function login(page: Page, identifier: string) {
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Login to ProView' }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Your Active Consoles', exact: true }),
+  ).toBeVisible();
+}
+async function signOut(page: Page) {
+  await page.locator('#user-menu').click();
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
 }
 test('student session refresh, role boundaries, PDF and no external runtime requests', async ({
   page,
@@ -43,11 +49,10 @@ test('student session refresh, role boundaries, PDF and no external runtime requ
   await expect(page.getByRole('link', { name: 'Sign Up', exact: true })).toHaveCount(0);
   await page.screenshot({ path: 'test-results/login-desktop.png', fullPage: true });
   await login(page, 'student1');
-  await expect(
-    page
-      .getByRole('navigation', { name: 'Main navigation' })
-      .getByRole('link', { name: 'Overview', exact: true }),
-  ).toHaveAttribute('aria-current', 'page');
+  const mainNavigation = page.getByRole('navigation', { name: 'Main navigation' });
+  await expect(mainNavigation.getByRole('link', { name: /^Notifications/ })).toBeVisible();
+  await expect(mainNavigation.getByRole('link', { name: 'Tasks', exact: true })).toBeVisible();
+  await expect(page.locator('#or-banner')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   expect(await page.evaluate(() => document.fonts.check('800 25px "ProView Montserrat"'))).toBe(
     true,
@@ -87,40 +92,40 @@ test('student session refresh, role boundaries, PDF and no external runtime requ
   await expect(page.getByLabel('Search courses', { exact: true })).toHaveValue('IT3120E');
 
   await page.goto('/dashboard');
-  await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Your Active Consoles', exact: true }),
+  ).toBeVisible();
   const brand = page.locator('.site-header .proview-brand');
   expect(await brand.locator('img').evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBe(
     1254,
   );
   await expect(brand.locator('.proview-wordmark')).toHaveText('ProView');
-  await expect(page.locator('.stat-card')).toHaveCount(4);
+  await expect(page.locator('#active-consoles li')).toHaveCount(4);
   await page.screenshot({ path: 'test-results/dashboard-desktop.png', fullPage: true });
   expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
   const cookies = await context.cookies();
   expect(cookies.find((cookie) => cookie.name === 'proview_refresh')?.httpOnly).toBe(true);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
-  await page.goto('/admin/users');
   await expect(
-    page.getByRole('heading', { name: 'This area requires staff access.' }),
+    page.getByRole('heading', { name: 'Your Active Consoles', exact: true }),
   ).toBeVisible();
+  await page.goto('/admin/users');
+  await expect(page.getByRole('heading', { name: 'Error 403', exact: true })).toBeVisible();
   await page.goto('/projects');
-  await expect(page.getByRole('heading', { name: 'My projects' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Author Console' })).toBeVisible();
   await page.goto(`/submissions/${demoId('active-group-1-submission-1')}`);
   await expect(page.getByRole('tab', { name: /Document/ })).toBeVisible();
   await expect(page.locator('.pdf-viewer')).toBeVisible();
   await page.screenshot({ path: 'test-results/submission-desktop.png', fullPage: true });
   await page.goto('/profile');
-  await expect(
-    page.getByRole('heading', { name: 'Your academic history', exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Academic History', exact: true })).toBeVisible();
   // Repeated lifecycle runs can create newer completed projects. Older evidence
   // must remain reachable through the profile's real pagination.
   const historicalProject = page.getByRole('heading', {
     name: 'Campus Resource Booking',
     exact: true,
   });
-  await expect(page.locator('.project-card h3').first()).toBeVisible();
+  await expect(page.locator('.publications-list .note h4').first()).toBeVisible();
   for (let pageNumber = 1; pageNumber < 50 && !(await historicalProject.count()); pageNumber++) {
     const next = page
       .getByRole('navigation', { name: 'Page navigation', exact: true })
@@ -140,13 +145,13 @@ test('student session refresh, role boundaries, PDF and no external runtime requ
   await expect(historicalProject).toBeVisible();
   await expect(
     page
-      .locator('.project-card')
+      .locator('.publications-list .note')
       .filter({ has: page.getByRole('heading', { name: 'Campus Resource Booking', exact: true }) })
       .getByText('Published grade:'),
   ).toBeVisible();
   await page.goto('/notifications');
   await expect(page.getByRole('heading', { name: 'Notifications' })).toBeVisible();
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await signOut(page);
   await expect(page).toHaveURL(/\/login$/);
   await page.goto('/projects');
   await expect(page).toHaveURL(/\/login/);
@@ -165,19 +170,16 @@ test('instructor and administrator pages resolve real data', async ({ page }) =>
     '/similarity-checks',
     '/archive',
   ]) {
-    await page
-      .getByRole('navigation', { name: 'Main navigation' })
-      .locator(`a[href="${path}"]`)
-      .click();
-    await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
+    await page.getByRole('link', { name: 'ProView home', exact: true }).click();
+    await page.locator(`#active-consoles a[href="${path}"]`).click();
+    await expect(page.locator('#user-menu')).toBeVisible();
     await page.waitForLoadState('networkidle');
     await expect(page.locator('main h1').first()).toBeVisible();
     await expect(page.getByText('Something went wrong', { exact: true })).toHaveCount(0);
   }
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await signOut(page);
   await expect(page).toHaveURL(/\/login$/);
   await login(page, 'admin');
-  await expect(page.getByRole('heading', { name: 'Administration', exact: true })).toBeVisible();
   for (const href of ['/grading', '/similarity-checks', '/reviews', '/courses']) {
     await expect(page.locator(`main a[href="${href}"]`)).toHaveCount(0);
   }
@@ -193,18 +195,15 @@ test('instructor and administrator pages resolve real data', async ({ page }) =>
   await expect(page.getByLabel('Search users', { exact: true })).toHaveValue('administrator');
   await expect(page.locator('tbody')).toContainText('Demo Administrator');
   await page.goto('/dashboard');
-  await expect(page.getByRole('heading', { name: 'Administration', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Your Active Consoles', exact: true }),
+  ).toBeVisible();
   await page.screenshot({ path: 'test-results/admin-desktop.png', fullPage: true });
-  await page
-    .getByRole('navigation', { name: 'Main navigation' })
-    .locator('a[href="/admin/users"]')
-    .click();
-  await expect(page.getByRole('heading', { name: 'User accounts' })).toBeVisible();
+  await page.locator('#active-consoles a[href="/admin/users"]').click();
+  await expect(page.getByRole('heading', { name: 'User Accounts', exact: true })).toBeVisible();
   await expect(page.locator('tbody')).toContainText('Demo Administrator');
-  await page
-    .getByRole('navigation', { name: 'Main navigation' })
-    .locator('a[href="/admin/audit"]')
-    .click();
+  await page.getByRole('link', { name: 'ProView home', exact: true }).click();
+  await page.locator('#active-consoles a[href="/admin/audit"]').click();
   await expect(page.locator('tbody tr').first()).toBeVisible();
   expect(failures).toEqual([]);
 });
@@ -277,9 +276,9 @@ test('mobile navigation remains usable without horizontal page overflow', async 
   await page.getByRole('button', { name: 'Toggle navigation' }).click();
   await page
     .getByRole('navigation', { name: 'Main navigation' })
-    .getByRole('link', { name: /My projects/ })
+    .getByRole('link', { name: 'Tasks', exact: true })
     .click();
-  await expect(page.getByRole('heading', { name: 'My projects' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tasks', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
@@ -297,7 +296,7 @@ test('mobile navigation remains usable without horizontal page overflow', async 
   await expect(
     page
       .getByRole('navigation', { name: 'Main navigation' })
-      .getByRole('link', { name: 'My projects', exact: true }),
+      .getByRole('link', { name: 'Tasks', exact: true }),
   ).toBeVisible();
   await page.screenshot({ path: 'test-results/menu-mobile-320.png', fullPage: true });
 });

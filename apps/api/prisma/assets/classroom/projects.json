@@ -1,0 +1,66 @@
+{
+  "active": [
+    {
+      "title": "Campus Resource Booking",
+      "summary": "Students often arrive at a project room only to find a second group holding the same slot. The proposed service keeps one shared schedule for room owners and student teams."
+    },
+    {
+      "title": "Library Study Planner",
+      "summary": "Groups need a quiet space for revision. The planner turns a shared study goal into a sequence of sessions that all members can attend."
+    },
+    {
+      "title": "Community Volunteering Portal",
+      "summary": "Student clubs need to fill short shifts without assigning the same volunteer to simultaneous events."
+    },
+    {
+      "title": "Laboratory Inventory",
+      "summary": "Teaching assistants need to know which instrument kits are ready to lend to a class."
+    }
+  ],
+  "past": [
+    {
+      "title": "Peer Tutoring Exchange",
+      "summary": "Students can request a tutoring session for a single topic and match their availability with volunteer tutors."
+    },
+    {
+      "title": "Reading Room Access",
+      "summary": "A reading room tracks occupancy without retaining individual visit histories."
+    }
+  ],
+  "database": [
+    {
+      "title": "Bicycle Rental Ledger",
+      "summary": "A campus bicycle fleet needs a reliable answer to two questions. Who has a bike now, and which dock can accept its return?"
+    },
+    {
+      "title": "Canteen Order Ledger",
+      "summary": "Canteen staff need to reconcile advance orders, payments and meals collected at several counters."
+    },
+    {
+      "title": "Student Club Accounts",
+      "summary": "Club treasurers require traceable records for reimbursements and grants."
+    },
+    {
+      "title": "Research Sample Index",
+      "summary": "The laboratory needs a searchable index of teaching collections."
+    }
+  ],
+  "web": [
+    {
+      "title": "Campus Lost and Found",
+      "summary": "Students report missing items and contact the service desk without posting personal contact details publicly."
+    },
+    {
+      "title": "Accessible Campus Map",
+      "summary": "Campus visitors need accessible routes between buildings during maintenance."
+    },
+    {
+      "title": "Workshop Sign-up",
+      "summary": "Clubs publish practical workshops and manage places through a web form."
+    },
+    {
+      "title": "Student Exchange Board",
+      "summary": "Students share spare course materials through a moderated bulletin board."
+    }
+  ]
+}

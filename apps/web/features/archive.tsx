@@ -5,7 +5,8 @@ import { useState } from 'react';
 import { useSession } from '@/providers/session-provider';
 import type { PageResult } from '@/lib/api/contracts';
 import type { Course } from '@/lib/api/domain';
-import { PageHeader, Section, EmptyState, StatusBadge } from '@/components/ui';
+import { useBanner } from '@/components/banner';
+import { PageHeader, Section, EmptyState, StatusBadge, Field } from '@/components/ui';
 import PaginationLinks from '@/components/upstream/PaginationLinks';
 import { useResource, QueryState, useAction, dateTime, AuthorizedPdf } from './shared';
 
@@ -39,6 +40,7 @@ interface Publication {
   allowDownload: boolean;
 }
 export function ArchivePage() {
+  useBanner({ href: '/dashboard', name: 'Homepage', kind: 'back' });
   const { user, api } = useSession();
   const action = useAction();
   const staff = user?.role !== 'STUDENT';
@@ -64,7 +66,7 @@ export function ArchivePage() {
   return (
     <>
       <PageHeader
-        title="Project archive"
+        title="Reference Archive"
         description="Revisit your project history and learn from approved work across semesters."
       />
       {action.feedback}
@@ -297,27 +299,16 @@ export function ArchivePage() {
                                     </button>
                                   </>
                                 ) : (
-                                  <button
-                                    className="button small"
-                                    disabled={action.pending}
-                                    onClick={() => {
-                                      if (
-                                        window.confirm(
-                                          'Publish this report as a reference for eligible later cohorts?',
-                                        )
+                                  <ApproveReference
+                                    submissionVersionId={submission.version.id}
+                                    pending={action.pending}
+                                    approve={(body) =>
+                                      void action.run(
+                                        () => api.post('/archive/publications', body),
+                                        'Reference report published.',
                                       )
-                                        void action.run(
-                                          () =>
-                                            api.post('/archive/publications', {
-                                              submissionVersionId: submission.version!.id,
-                                              allowDownload: false,
-                                            }),
-                                          'Reference report published.',
-                                        );
-                                    }}
-                                  >
-                                    Approve reference
-                                  </button>
+                                    }
+                                  />
                                 )}
                               </>
                             )}
@@ -356,5 +347,64 @@ export function ArchivePage() {
         </Section>
       )}
     </>
+  );
+}
+
+/**
+ * Reference approval requires recorded author-group permission (UC-23 A2);
+ * download access is a separate decision (UC-23 A3).
+ */
+function ApproveReference({
+  submissionVersionId,
+  pending,
+  approve,
+}: {
+  submissionVersionId: string;
+  pending: boolean;
+  approve: (body: {
+    submissionVersionId: string;
+    allowDownload: boolean;
+    permissionNote: string;
+  }) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  if (!open)
+    return (
+      <button className="button small" disabled={pending} onClick={() => setOpen(true)}>
+        Approve reference
+      </button>
+    );
+  return (
+    <form
+      className="form-stack approve-reference"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        approve({
+          submissionVersionId,
+          allowDownload: form.has('allowDownload'),
+          permissionNote: String(form.get('permissionNote') ?? '').trim(),
+        });
+      }}
+    >
+      <Field
+        label="Author group permission"
+        required
+        help="Record how the authors agreed to reuse of this report as a reference for later cohorts."
+      >
+        <textarea name="permissionNote" required minLength={5} maxLength={500} rows={2} />
+      </Field>
+      <label className="check-field">
+        <input type="checkbox" name="allowDownload" /> Allow eligible students to download the PDF
+      </label>
+      <div className="button-row">
+        <button type="button" className="button secondary small" onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+        <button type="submit" className="button small" disabled={pending}>
+          Publish reference
+        </button>
+      </div>
+    </form>
   );
 }

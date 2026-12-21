@@ -20,7 +20,13 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
-import { AnonymityMode, MembershipRole, OfferingStatus } from '@prisma/client';
+import {
+  AnonymityMode,
+  FeedbackAudience,
+  MembershipRole,
+  OfferingStatus,
+  PeerFeedbackMode,
+} from '@prisma/client';
 import { PartialType } from '@nestjs/swagger';
 
 export class CourseDto {
@@ -251,6 +257,10 @@ export class RubricDto {
   requireOverallComment?: boolean;
 }
 export class StageDto {
+  @ApiPropertyOptional({ type: Boolean })
+  @IsOptional()
+  @IsBoolean()
+  perReviewRebuttal?: boolean;
   @ApiProperty({ type: String, minLength: 1, maxLength: 120 })
   @IsString()
   @MinLength(1)
@@ -292,6 +302,14 @@ export class StageDto {
   @Min(0)
   @Max(20)
   peerReviewCount!: number;
+  @ApiPropertyOptional({ enum: PeerFeedbackMode, default: PeerFeedbackMode.COMMENTS_ONLY })
+  @IsOptional()
+  @IsEnum(PeerFeedbackMode)
+  peerFeedbackMode?: PeerFeedbackMode;
+  @ApiPropertyOptional({ enum: FeedbackAudience, default: FeedbackAudience.AUTHOR_GROUP })
+  @IsOptional()
+  @IsEnum(FeedbackAudience)
+  feedbackAudience?: FeedbackAudience;
 }
 export class StagePatchDto extends StageDto {
   @ApiProperty({ type: Number, minimum: 0 })

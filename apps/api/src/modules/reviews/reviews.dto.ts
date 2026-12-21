@@ -13,6 +13,7 @@ import {
   IsUUID,
   Max,
   MaxLength,
+  Matches,
   Min,
   MinLength,
   ValidateNested,
@@ -24,6 +25,11 @@ export class AssignmentPlanDto {
   stageId!: string;
 }
 export class ManualAssignmentDto {
+  @ApiPropertyOptional({ type: String, pattern: '^[A-Za-z0-9]{1,16}$' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Za-z0-9]{1,16}$/)
+  aliasCode?: string;
   @ApiProperty({ type: String, format: 'uuid' })
   @IsUUID()
   submissionId!: string;
@@ -138,6 +144,13 @@ export class RebuttalResponseDto {
   @ApiProperty({ type: String, maxLength: 15000 })
   @IsString()
   @MaxLength(15000)
+  content!: string;
+}
+export class ReviewReplyDto extends RevisionDto {
+  @ApiProperty({ type: String, minLength: 1, maxLength: 2500 })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(2500)
   content!: string;
 }
 export class RebuttalDraftDto {

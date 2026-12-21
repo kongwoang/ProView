@@ -15,6 +15,16 @@ export class CreateSubmissionDto {
   stageId!: string;
 }
 export class UploadVersionDto {
+  @ApiPropertyOptional({ type: String, maxLength: 1000 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  paperByline?: string;
+  @ApiPropertyOptional({ type: String, maxLength: 20000 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20000)
+  paperDetails?: string;
   @ApiPropertyOptional({ type: String, maxLength: 4000 })
   @IsOptional()
   @IsString()

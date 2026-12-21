@@ -10,7 +10,7 @@ import { Actor } from '../../common/actor';
 import { PrismaService } from '../../infrastructure/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { PolicyService } from '../policies/policy.service';
-import { DiscussionDto, RebuttalDraftDto, ReopenRebuttalDto } from './reviews.dto';
+import { DiscussionDto, RebuttalDraftDto, ReviewReplyDto, ReopenRebuttalDto } from './reviews.dto';
 
 @Injectable()
 export class RebuttalsService implements OnModuleInit, OnModuleDestroy {
@@ -91,14 +91,33 @@ export class RebuttalsService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   async get(actor: Actor, submissionId: string) {
-    const s = await this.policy.requireSubmissionView(actor, submissionId);
+    const s = await this.policy.requireSubmissionView(actor, submissionId, {
+      allowCourseReaders: true,
+    });
     const staff = await this.policy.isInstructor(actor, s.offeringId);
     const author = await this.policy.isGroupMember(actor, s.project.groupId);
+    const courseReader = !staff && !author && (await this.policy.isCourseReader(actor, s));
     const rebuttal = await this.db.rebuttal.findUnique({
       where: { submissionId_reviewCycle: { submissionId, reviewCycle: s.reviewCycle } },
       include: { responses: true, snapshots: { orderBy: { revision: 'asc' } } },
     });
-    if (!rebuttal || (!staff && !author && rebuttal.status !== 'FINALIZED')) return null;
+    if (!rebuttal) return null;
+    const reviewerOnly = !staff && !author && !courseReader;
+    if (courseReader && rebuttal.status !== 'FINALIZED') return null;
+    if (reviewerOnly && !s.stage.perReviewRebuttal && rebuttal.status !== 'FINALIZED') return null;
+    let responses = rebuttal.responses;
+    if (reviewerOnly && s.stage.perReviewRebuttal) {
+      const reviews = await this.db.review.findMany({
+        where: { submissionId, reviewCycle: s.reviewCycle },
+        select: { id: true, assignmentId: true },
+      });
+      const visible = new Set<string>();
+      for (const review of reviews) {
+        if (await this.policy.canReviewAssignment(actor, review.assignmentId))
+          visible.add(review.id);
+      }
+      responses = responses.filter((r) => visible.has(r.reviewId));
+    }
     return {
       id: rebuttal.id,
       submissionId,
@@ -107,14 +126,21 @@ export class RebuttalsService implements OnModuleInit, OnModuleDestroy {
       status: rebuttal.status,
       revision: rebuttal.revision,
       finalizedAt: rebuttal.finalizedAt,
-      history: rebuttal.snapshots.map((snapshot) => ({
-        revision: snapshot.revision,
-        generalResponse: snapshot.generalResponse,
-        responses: snapshot.responses,
-        finalizedAt: snapshot.finalizedAt,
-      })),
+      history:
+        reviewerOnly && s.stage.perReviewRebuttal
+          ? []
+          : rebuttal.snapshots.map((snapshot) => ({
+              revision: snapshot.revision,
+              generalResponse: snapshot.generalResponse,
+              responses: snapshot.responses,
+              finalizedAt: snapshot.finalizedAt,
+            })),
       deadline: rebuttal.reopenUntil ?? s.stage.rebuttalDeadline,
-      responses: rebuttal.responses.map((r) => ({ reviewId: r.reviewId, content: r.content })),
+      responses: responses.map((r) => ({
+        reviewId: r.reviewId,
+        content: r.content,
+        revision: r.revision,
+      })),
       canEdit:
         author &&
         s.offering.status === 'ACTIVE' &&
@@ -122,6 +148,69 @@ export class RebuttalsService implements OnModuleInit, OnModuleDestroy {
         rebuttal.status === 'DRAFT' &&
         (rebuttal.reopenUntil ?? s.stage.rebuttalDeadline ?? new Date(0)) > new Date(),
     };
+  }
+
+  async reply(actor: Actor, submissionId: string, reviewId: string, input: ReviewReplyDto) {
+    await this.policy.requireAuthor(actor, submissionId);
+    if (!input.content.trim() || Array.from(input.content).length > 2500)
+      throw new UnprocessableEntityException('Enter a response of up to 2,500 characters');
+    return this.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Submission" WHERE id = ${submissionId}::uuid FOR UPDATE`;
+      const submission = await tx.submission.findUniqueOrThrow({
+        where: { id: submissionId },
+        include: { stage: true, offering: true },
+      });
+      const reviewCycle = submission.reviewCycle;
+      const rebuttal = await tx.rebuttal.findUnique({
+        where: { submissionId_reviewCycle: { submissionId, reviewCycle } },
+      });
+      if (
+        !submission.stage.perReviewRebuttal ||
+        !rebuttal ||
+        rebuttal.status !== 'DRAFT' ||
+        submission.status !== 'REBUTTAL_OPEN' ||
+        submission.offering.status !== 'ACTIVE' ||
+        (rebuttal.reopenUntil ?? submission.stage.rebuttalDeadline ?? new Date(0)) <= new Date()
+      )
+        throw new ConflictException('The review response window is closed');
+      const review = await tx.review.findFirst({
+        where: {
+          id: reviewId,
+          submissionId,
+          reviewCycle,
+          releasedAt: { not: null },
+          submittedRevisionId: { not: null },
+          supersededAt: null,
+        },
+      });
+      if (!review)
+        throw new UnprocessableEntityException('Choose a released review from this cycle');
+      const where = { rebuttalId_reviewId: { rebuttalId: rebuttal.id, reviewId } };
+      const previous = await tx.rebuttalReviewResponse.findUnique({ where });
+      if ((previous?.revision ?? 0) !== input.revision)
+        throw new ConflictException('Response changed. Reload before editing.');
+      const response = await tx.rebuttalReviewResponse.upsert({
+        where,
+        create: {
+          rebuttalId: rebuttal.id,
+          reviewId,
+          submissionId,
+          reviewCycle,
+          content: input.content,
+          revision: 1,
+        },
+        update: { content: input.content, revision: { increment: 1 } },
+      });
+      await tx.rebuttal.update({
+        where: { id: rebuttal.id },
+        data: { authorId: actor.id, revision: { increment: 1 } },
+      });
+      await this.audit.record(tx, actor, 'REVIEW_RESPONSE_SUBMITTED', 'Rebuttal', rebuttal.id, {
+        reviewId,
+        revision: response.revision,
+      });
+      return { reviewId, revision: response.revision, content: response.content };
+    });
   }
 
   async save(actor: Actor, submissionId: string, input: RebuttalDraftDto) {
@@ -136,6 +225,8 @@ export class RebuttalsService implements OnModuleInit, OnModuleDestroy {
         const rebuttal = await tx.rebuttal.findUnique({
           where: { submissionId_reviewCycle: { submissionId, reviewCycle: current.reviewCycle } },
         });
+        if (current.stage.perReviewRebuttal)
+          throw new ConflictException('Submit one response per review');
         const deadline = rebuttal?.reopenUntil ?? current.stage.rebuttalDeadline;
         if (
           !rebuttal ||
@@ -199,6 +290,8 @@ export class RebuttalsService implements OnModuleInit, OnModuleDestroy {
           where: { id },
           include: { responses: true, submission: { include: { stage: true, offering: true } } },
         });
+        if (current.submission.stage.perReviewRebuttal)
+          throw new ConflictException('Responses are submitted individually');
         if (current.status === 'FINALIZED' && current.revision === revision)
           return { id, status: 'FINALIZED', alreadyFinalized: true };
         const deadline = current.reopenUntil ?? current.submission.stage.rebuttalDeadline;
@@ -357,7 +450,8 @@ export class RebuttalsService implements OnModuleInit, OnModuleDestroy {
             })
           : null;
       const label =
-        user?.displayName ?? (reviewer ? `Reviewer ${reviewer.aliasNumber}` : 'Instructor');
+        user?.displayName ??
+        (reviewer ? `Reviewer ${reviewer.aliasCode ?? reviewer.aliasNumber}` : 'Instructor');
       items.push({
         id: row.id,
         submissionId,

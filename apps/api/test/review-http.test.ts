@@ -114,6 +114,8 @@ test(
             reviewDeadline: new Date(now + 2 * 86400_000),
             rebuttalDeadline: new Date(now + 3 * 86400_000),
             peerReviewCount: 1,
+            // This workflow exercises advisory rubric scores from peer reviewers.
+            peerFeedbackMode: 'RUBRIC_SCORED',
           },
         });
         const groups = [],

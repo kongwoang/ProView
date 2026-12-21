@@ -8,6 +8,10 @@ import SpinnerButton from '@/components/upstream/SpinnerButton';
 import { ErrorState, Field } from '@/components/ui';
 import { ProViewBrand } from '@/components/proview-brand';
 import { WorkspaceFooter } from '@/components/workspace-footer';
+import { Banner } from '@/components/banner';
+
+import { DemoPicker } from '@/components/demo';
+import { demoEnabled, demoRole, openDemo, clearDemo, inDemo } from '@/lib/demo';
 
 export default function LoginPage() {
   const { user, loading, login } = useSession();
@@ -24,7 +28,19 @@ export default function LoginPage() {
     setPending(true);
     setError(null);
     try {
-      await login(String(form.get('identifier')), String(form.get('password')));
+      const identifier = String(form.get('identifier'));
+      const password = String(form.get('password'));
+      const demo = demoEnabled && demoRole(identifier);
+      if (demo) {
+        await openDemo(demo, password);
+        return;
+      }
+      if (inDemo()) {
+        clearDemo();
+        window.location.replace('/login');
+        return;
+      }
+      await login(identifier, password);
       router.replace('/dashboard');
     } catch (cause) {
       setError(cause);
@@ -44,15 +60,9 @@ export default function LoginPage() {
             Login
           </Link>
         </div>
-        <div className="navigation-bar">
-          <div className="navigation-inner">
-            <span className="login-context">
-              Course Projects. Peer Review. Author Responses. Evaluation. Academic History.
-            </span>
-          </div>
-        </div>
       </header>
-      <main id="main-content" className="login-content">
+      <Banner link={null} />
+      <main id="main-content" className={demoEnabled ? 'login-content with-demo' : 'login-content'}>
         <section className="login-form-wrap" aria-labelledby="login-heading">
           <h1 id="login-heading">Login</h1>
           {error ? <ErrorState error={error} /> : null}
@@ -84,11 +94,15 @@ export default function LoginPage() {
           </form>
           <p className="login-help">Need a password reset? Contact your course administrator.</p>
         </section>
-        <section className="login-access" aria-labelledby="access-heading">
-          <h2 id="access-heading">New user?</h2>
-          <p>Contact your course administrator to request an account.</p>
-          <p className="muted">Your instructor will enroll you in a course and project group.</p>
-        </section>
+        {demoEnabled ? (
+          <DemoPicker disabled={pending || loading || !!user} />
+        ) : (
+          <section className="login-access" aria-labelledby="access-heading">
+            <h2 id="access-heading">New user?</h2>
+            <p>Contact your course administrator to request an account.</p>
+            <p className="muted">Your instructor will enroll you in a course and project group.</p>
+          </section>
+        )}
       </main>
       <WorkspaceFooter />
     </div>
