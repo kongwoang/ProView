@@ -1,0 +1,23 @@
+.demo-tools .reset-note {
+  margin-left: auto;
+  color: #426170;
+  font-size: 0.94em;
+}
+.demo-tools .reset-note + button {
+  margin-left: 0;
+}
+.demo-picker button {
+  cursor: pointer;
+}
+.demo-picker .demo-privacy {
+  border-top: 1px solid #e0e8ea;
+  padding-top: 14px;
+}
+@media (max-width: 950px) {
+  .demo-tools .reset-note {
+    display: none;
+  }
+  .demo-tools .reset-note + button {
+    margin-left: auto;
+  }
+}
