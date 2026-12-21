@@ -9,14 +9,14 @@
 <p align="center">Course projects, peer review and grading in one workspace.</p>
 
 <p align="center">
-  <a href="https://github.com/kongwoang/ProView/actions/workflows/ci.yml?query=branch%3Afinal"><img src="https://github.com/kongwoang/ProView/actions/workflows/ci.yml/badge.svg?branch=final" alt="Build and tests"></a>
+  <a href="https://github.com/kongwoang/ProView/actions/workflows/ci.yml?query=branch%3Ademo"><img src="https://github.com/kongwoang/ProView/actions/workflows/ci.yml/badge.svg?branch=demo" alt="Build and tests"></a>
   <a href="package.json"><img src="https://img.shields.io/badge/Node.js-24-417E38?logo=nodedotjs&amp;logoColor=white" alt="Node.js 24"></a>
   <a href="apps/api/prisma/schema.prisma"><img src="https://img.shields.io/badge/PostgreSQL-17-336791?logo=postgresql&amp;logoColor=white" alt="PostgreSQL 17"></a>
 </p>
 
 <p align="center">
   <a href="https://proview.hoangpc.io.vn/demo"><strong>Try the demo</strong></a> ·
-  <a href="#quick-start">Quick start</a> ·
+  <a href="#local-development">Local setup</a> ·
   <a href="docs/workflow.md">Workflow</a> ·
   <a href="docs/api.openapi.json">API</a>
 </p>
@@ -34,12 +34,14 @@ ProView keeps each review, author response and grade tied to the PDF version the
 | Instructor     | Assign reviewers, check conflicts and publish a rubric-based grade.   |
 | Administrator  | Browse the course catalog, manage accounts and inspect the audit log. |
 
-## Quick start
+The hosted site uses an [isolated classroom service](infra/classroom). For an empty installation with your own administrator, use [the final branch](https://github.com/kongwoang/ProView/tree/final).
+
+## Local development
 
 Use Node.js 24, pnpm 10.34.6 and Docker Compose for PostgreSQL. Local uploads go to `.data/files`.
 
 ```sh
-git clone --branch final https://github.com/kongwoang/ProView.git
+git clone --branch demo https://github.com/kongwoang/ProView.git
 cd ProView
 cp .env.example .env
 pnpm install --frozen-lockfile
@@ -50,7 +52,7 @@ APP_ENV=local SEED_DEMO=true pnpm db:seed
 pnpm dev
 ```
 
-Open [localhost:3000](http://localhost:3000) and sign in as `student1`, `instructor` or `admin` with the local seed password `ProViewDemo!2026`. The [interactive API docs](http://localhost:3001/api/docs) run on port 3001.
+Open [localhost:3000](http://localhost:3000) and sign in as `student1`, `instructor` or `admin` with the local seed password `ProViewDemo!2026`. The one-click role picker requires the separate classroom service. The [interactive API docs](http://localhost:3001/api/docs) run on port 3001.
 
 ## Development
 
