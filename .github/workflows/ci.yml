@@ -24,7 +24,6 @@ jobs:
       FRONTEND_URL: http://localhost:3000
       STORAGE_DRIVER: local
       STORAGE_LOCAL_PATH: ../../.data/ci-files
-      SEED_DEMO: 'true'
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
       - uses: actions/checkout@v4
@@ -35,12 +34,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:generate
       - run: pnpm db:migrate
-      - run: pnpm db:seed
+      - run: echo "TEST_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+      - run: pnpm test:fixtures
       - run: pnpm lint && pnpm typecheck && pnpm test
       - run: pnpm build
       - run: pnpm api:check && pnpm format:check
       - run: pnpm check:offline
-      - run: pnpm --filter @proview/api exec node --import tsx prisma/verify-constraints.ts
+      - run: pnpm test:constraints
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:acceptance
       - run: pnpm test:backup

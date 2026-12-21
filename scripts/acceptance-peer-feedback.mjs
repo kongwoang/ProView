@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 if (process.env.APP_ENV === 'production') throw new Error('Never run acceptance in production.');
 const base = process.env.SMOKE_API_URL || 'http://127.0.0.1:3001';
 const origin = process.env.FRONTEND_URL || 'http://localhost:3000';
-const password = process.env.DEMO_PASSWORD || 'ProViewDemo!2026';
+const password = process.env.TEST_PASSWORD;
 let assertions = 0;
 async function api(path, actor, method = 'GET', body, expected = 200) {
   const response = await fetch(`${base}/api/v1${path}`, {

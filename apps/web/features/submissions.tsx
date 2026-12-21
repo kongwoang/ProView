@@ -338,7 +338,7 @@ export function ProjectPage({ id }: { id: string }) {
   );
 }
 
-export function SubmissionPage({ id, showGrade = false }: { id: string; showGrade?: boolean }) {
+export function SubmissionPage({ id }: { id: string }) {
   const { api, user } = useSession();
   const action = useAction();
   const query = useResource<Submission>('submission', `/submissions/${id}`);
@@ -350,8 +350,8 @@ export function SubmissionPage({ id, showGrade = false }: { id: string; showGrad
         }
       : null,
   );
-  const [tab, setTab] = useState(api.demo && showGrade ? 'Grade' : 'Document');
-  const [workspace, setWorkspace] = useState(api.demo && showGrade);
+  const [tab, setTab] = useState('Document');
+  const [workspace, setWorkspace] = useState(false);
   const [selectedId, setSelectedId] = useState('');
   const [showUpload, setShowUpload] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);

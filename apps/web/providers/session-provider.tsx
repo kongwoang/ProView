@@ -6,8 +6,6 @@ import { ApiClient, ApiError } from '@/lib/api/client';
 import { authApi } from '@/lib/api/auth';
 import type { SessionUser } from '@/lib/api/contracts';
 
-import { clearDemo, inDemo } from '@/lib/demo';
-
 interface SessionContextValue {
   user: SessionUser | null;
   loading: boolean;
@@ -33,7 +31,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         },
       }),
   );
-  const [api] = useState(() => new ApiClient(undefined, inDemo()));
+  const [api] = useState(() => new ApiClient());
   const [user, setUser] = useState<SessionUser | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -57,9 +55,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (active) setLoading(false);
       });
     const channel =
-      typeof BroadcastChannel !== 'undefined'
-        ? new BroadcastChannel(api.demo ? 'proview.classroom' : 'proview.session')
-        : null;
+      typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('proview.session') : null;
     if (channel)
       channel.onmessage = () => {
         api.setSession(null);
@@ -83,12 +79,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     // Server revocation must succeed before showing a completed logout.
     await authApi(api).logout();
-    if (api.demo) clearDemo();
     api.setSession(null);
     const channel =
-      typeof BroadcastChannel !== 'undefined'
-        ? new BroadcastChannel(api.demo ? 'proview.classroom' : 'proview.session')
-        : null;
+      typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('proview.session') : null;
     channel?.postMessage('logout');
     channel?.close();
   }, [api]);

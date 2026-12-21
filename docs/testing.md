@@ -8,18 +8,20 @@ Start with the dependencies and database service from the [quick start](../READM
 docker compose exec -T postgres createdb -U proview proview_test
 export DATABASE_URL='postgresql://proview:proview_local@127.0.0.1:5432/proview_test?schema=public'
 export APP_ENV=test STORAGE_DRIVER=local STORAGE_LOCAL_PATH=../../.data/test-files
-export SEED_DEMO=true
+export TEST_PASSWORD="$(openssl rand -hex 24)"
 pnpm db:generate
 pnpm db:migrate
-pnpm db:seed
+pnpm test:fixtures
 pnpm check
 pnpm api:check
 pnpm format:check
 pnpm check:offline
-pnpm --filter @proview/api exec node --import tsx prisma/verify-constraints.ts
+pnpm test:constraints
 pnpm exec playwright install chromium
 pnpm test:acceptance
 ```
+
+The fixtures require an empty database ending in `_test`, `APP_ENV=test` and a password generated for this run. The API image excludes the fixture code and test files.
 
 The acceptance runner starts the built API and web server. It checks permissions, reviewer conflicts, feedback visibility and grading over HTTP, then runs the full course lifecycle in Chromium. Set `ACCEPTANCE_SUITE` to `courses`, `grading`, `feedback`, `reviews` or `browser` to run a single suite.
 

@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict';
 import { PrismaClient } from '@prisma/client';
-import { config } from 'dotenv';
-import path from 'node:path';
-
-config({ path: path.resolve(__dirname, '../../../.env'), quiet: true });
 const db = new PrismaClient();
 
 async function main() {
-  if (!['local', 'test'].includes(process.env.APP_ENV ?? ''))
-    throw new Error('Constraint verification is restricted to local/test databases.');
+  if (
+    process.env.APP_ENV !== 'test' ||
+    !new URL(process.env.DATABASE_URL ?? '').pathname.endsWith('_test')
+  )
+    throw new Error('Constraint verification is restricted to test databases.');
   let passed = 0;
   async function rejected(label: string, query: string, expected = /23514|23503|23505/) {
     await assert.rejects(
@@ -48,7 +47,7 @@ async function main() {
     'Published review immutable',
     `UPDATE "ReviewRevision" SET "overallComment" = 'rewritten' WHERE "status" = 'SUBMITTED'`,
   );
-  // The seed uses comments-only reviews, so an UPDATE would match no scores.
+  // The fixture uses comments-only reviews, so an UPDATE would match no scores.
   // Try adding a score to each revision and check the specific database guard.
   for (const [status, score, guard] of [
     ['SUBMITTED', 9, /Published scores are immutable/],
@@ -97,7 +96,7 @@ async function main() {
   );
   await rejected(
     'Audit append-only',
-    `UPDATE "AuditLog" SET action = 'REWRITTEN' WHERE action = 'DEMO_SEEDED'`,
+    `UPDATE "AuditLog" SET action = 'REWRITTEN' WHERE action = 'FIXTURES_READY'`,
   );
   const currentFinal = await db.submission.findFirstOrThrow({
     where: {

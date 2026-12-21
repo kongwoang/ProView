@@ -7,14 +7,12 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src test prisma/*.ts",
+    "lint": "eslint src test",
     "test": "node --import tsx --test test/*.test.ts",
     "db:generate": "node scripts/prisma.cjs generate",
     "db:migrate": "node scripts/prisma.cjs migrate deploy",
-    "db:seed": "node scripts/prisma.cjs db seed"
-  },
-  "prisma": {
-    "seed": "node --import tsx prisma/seed.ts"
+    "test:fixtures": "node --import tsx test/fixtures.ts",
+    "test:constraints": "node --import tsx test/verify-constraints.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1147.0",

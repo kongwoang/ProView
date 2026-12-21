@@ -12,18 +12,13 @@ const json = (body: unknown, status = 200) =>
 
 test('an unreleased rebuttal has no visible reply and other errors still surface', async () => {
   const path = '/submissions/example/rebuttal';
-  for (const demo of [false, true]) {
-    const empty = new ApiClient(async () => new Response(null, { status: 200 }), demo);
-    assert.equal(await empty.get(path), null);
-    await assert.rejects(empty.get('/submissions/example/reviews'), SyntaxError);
-    const visible = new ApiClient(async () => json({ responses: [] }), demo);
-    assert.deepEqual(await visible.get(path), { responses: [] });
-    const denied = new ApiClient(async () => json({ message: 'Denied' }, 403), demo);
-    await assert.rejects(
-      denied.get(path),
-      (e: unknown) => e instanceof ApiError && e.status === 403,
-    );
-  }
+  const empty = new ApiClient(async () => new Response(null, { status: 200 }));
+  assert.equal(await empty.get(path), null);
+  await assert.rejects(empty.get('/submissions/example/reviews'), SyntaxError);
+  const visible = new ApiClient(async () => json({ responses: [] }));
+  assert.deepEqual(await visible.get(path), { responses: [] });
+  const denied = new ApiClient(async () => json({ message: 'Denied' }, 403));
+  await assert.rejects(denied.get(path), (e: unknown) => e instanceof ApiError && e.status === 403);
 });
 
 test('concurrent expired requests share refresh and retry once with the fresh token', async () => {

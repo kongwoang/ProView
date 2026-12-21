@@ -5,8 +5,12 @@ import { createWriteStream } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
-if (process.env.APP_ENV === 'production')
-  throw new Error('Acceptance tests must never run against production.');
+if (
+  process.env.APP_ENV !== 'test' ||
+  !process.env.TEST_PASSWORD ||
+  !new URL(process.env.DATABASE_URL ?? '').pathname.endsWith('_test')
+)
+  throw new Error('Use APP_ENV=test, TEST_PASSWORD and a dedicated *_test database.');
 const selected = process.env.ACCEPTANCE_SUITE;
 if (selected && !['courses', 'grading', 'feedback', 'reviews', 'browser'].includes(selected))
   throw new Error('Invalid ACCEPTANCE_SUITE');
@@ -15,7 +19,7 @@ try {
   const response = await fetch(`${host}/api/v1/health/live`);
   if (response.ok)
     throw new Error(
-      'Port3001 already has an API. Stop it before running the isolated acceptance runner.',
+      'Port 3001 already has an API. Stop it before running the isolated acceptance runner.',
     );
 } catch (error) {
   if (!(error instanceof TypeError)) throw error;

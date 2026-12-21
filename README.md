@@ -1,7 +1,5 @@
 <p align="center">
-  <a href="https://proview.hoangpc.io.vn/demo">
-    <img src="apps/web/public/brand/proview-icon.png" width="80" alt="ProView">
-  </a>
+  <img src="apps/web/public/brand/proview-icon.png" width="80" alt="ProView">
 </p>
 
 <h1 align="center">ProView</h1>
@@ -15,28 +13,22 @@
 </p>
 
 <p align="center">
-  <a href="https://proview.hoangpc.io.vn/demo"><strong>Try the demo</strong></a> ·
-  <a href="#quick-start">Quick start</a> ·
+  <a href="#quick-start"><strong>Quick start</strong></a> ·
+  <a href="docs/architecture.md">Architecture</a> ·
   <a href="docs/workflow.md">Workflow</a> ·
   <a href="docs/api.openapi.json">API</a>
 </p>
 
-ProView keeps each review, author response and grade tied to the PDF version the team submitted. Students can upload drafts as they work and choose which version to submit.
+ProView helps instructors run project courses from the first proposal to the final grade. Every review and grade stays linked to the exact PDF version the team submitted.
 
-## Explore the demo
-
-[Choose a role](https://proview.hoangpc.io.vn/demo) to open a temporary workspace with sample courses, reports and discussions. Switch roles to see the same project from another perspective.
-
-| Role           | Try it                                                                |
-| -------------- | --------------------------------------------------------------------- |
-| Student author | Read two reviews and reply to each reviewer in the project forum.     |
-| Peer reviewer  | Open an assigned PDF and finish a review with your group.             |
-| Instructor     | Assign reviewers, check conflicts and publish a rubric-based grade.   |
-| Administrator  | Browse the course catalog, manage accounts and inspect the audit log. |
+- **Organize a course.** Import a roster, form project groups and set deadlines by stage.
+- **Submit work.** Upload revisions, compare version history and choose which PDF to submit.
+- **Run peer review.** Assign reviewers, resolve conflicts and collect comments or rubric scores. Teams can respond to each review in the project forum.
+- **Publish results.** Record similarity checks, grade against a rubric and share approved reports with later cohorts.
 
 ## Quick start
 
-Use Node.js 24, pnpm 10.34.6 and Docker Compose for PostgreSQL. Local uploads go to `.data/files`.
+Use Node.js 24, pnpm 10.34.6 and Docker Compose for PostgreSQL. Run these commands in Bash or Zsh.
 
 ```sh
 git clone --branch final https://github.com/kongwoang/ProView.git
@@ -46,22 +38,32 @@ pnpm install --frozen-lockfile
 docker compose up -d --wait postgres
 pnpm db:generate
 pnpm db:migrate
-APP_ENV=local SEED_DEMO=true pnpm db:seed
+```
+
+Create the first administrator. Replace the email and display name, then enter a password of at least 12 characters when prompted.
+
+```sh
+printf 'Administrator password: '
+read -rs ADMIN_PASSWORD
+printf '\n'
+ADMIN_USERNAME=admin ADMIN_EMAIL=admin@example.org ADMIN_DISPLAY_NAME="Course Admin" \
+  ADMIN_PASSWORD="$ADMIN_PASSWORD" pnpm admin:bootstrap
+unset ADMIN_PASSWORD
 pnpm dev
 ```
 
-Open [localhost:3000](http://localhost:3000) and sign in as `student1`, `instructor` or `admin` with the local seed password `ProViewDemo!2026`. The [interactive API docs](http://localhost:3001/api/docs) run on port 3001.
+Sign in at [localhost:3000](http://localhost:3000) as `admin`. Create instructor and student accounts under **User Accounts**, then add a course to **Course Catalog**. An instructor can open the first offering and enroll students.
 
 ## Development
 
-The [Next.js frontend](apps/web) calls the [NestJS API](apps/api) through `/api/v1`. PostgreSQL stores workflow history. The API serves private files from local storage or an S3-compatible bucket.
+The [Next.js frontend](apps/web) calls the [NestJS API](apps/api) through `/api/v1`. [Prisma](apps/api/prisma/schema.prisma) maps the domain model to PostgreSQL. The API serves PDFs from private storage.
 
 ```sh
 pnpm check       # Lint, type-check, test and build
-pnpm api:check   # Compare the OpenAPI document and generated types with the API
+pnpm api:check   # Check the OpenAPI document and generated types
 ```
 
-[Architecture](docs/architecture.md) · [Permissions](docs/authorization.md) · [End-to-end tests](docs/testing.md) · [Backup and recovery](docs/backup-recovery.md)
+[Local API docs](http://localhost:3001/api/docs) · [Permissions](docs/authorization.md) · [Testing](docs/testing.md) · [Deployment](docs/architecture.md#deployment) · [Backups](docs/backup-recovery.md)
 
 ## Attribution
 

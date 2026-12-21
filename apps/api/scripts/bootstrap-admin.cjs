@@ -16,16 +16,14 @@ async function main() {
     !displayName ||
     displayName.length > 120 ||
     password.length < 12 ||
+    !password.trim() ||
     password.length > 256
   )
     throw new Error(
       'Supply valid ADMIN_EMAIL, ADMIN_USERNAME, ADMIN_DISPLAY_NAME and ADMIN_PASSWORD (12–256 characters).',
     );
-  if (
-    process.env.APP_ENV === 'production' &&
-    /ProViewDemo|AcceptancePassword|password123|change.me/i.test(password)
-  )
-    throw new Error('Production bootstrap rejects demonstration/example passwords.');
+  if (process.env.APP_ENV === 'production' && /proview|password|change.me/i.test(password))
+    throw new Error('Production bootstrap rejects predictable passwords.');
   const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
   await db.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(7067266577696577::bigint)`;

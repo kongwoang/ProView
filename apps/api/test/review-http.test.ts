@@ -41,11 +41,11 @@ const login = async (identifier: string) =>
   (
     await request(null, '/auth/login', 'POST', {
       identifier,
-      password: process.env.DEMO_PASSWORD ?? 'ProViewDemo!2026',
+      password: process.env.TEST_PASSWORD!,
     })
   ).accessToken as string;
 
-// Real Nest HTTP + PostgreSQL; creates an isolated offering, never edits the demonstration evidence.
+// Real Nest HTTP + PostgreSQL; creates an isolated offering, never edits the existing submissions.
 test(
   'review workflow: assignment proof/apply, conflicts, anonymous reviews, correction, rebuttal and discussion',
   { skip: !enabled, timeout: 120_000 },

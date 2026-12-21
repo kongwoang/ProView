@@ -7,30 +7,27 @@ const base = {
   JWT_ACCESS_SECRET: 'local-only-replace-this-secret-at-deployment',
 };
 
-test('local production build permits explicitly local demo configuration', () => {
+test('local production build permits loopback HTTP for local development', () => {
   const result = environmentSchema.parse({
     ...base,
     NODE_ENV: 'production',
     APP_ENV: 'local',
-    SEED_DEMO: 'true',
     COOKIE_SECURE: 'false',
   });
-  assert.equal(result.SEED_DEMO, true);
   assert.equal(result.COOKIE_SECURE, false);
 });
 
-test('deployed production rejects demo seed, insecure cookies and example secret', () => {
+test('deployed production rejects HTTP origins, insecure cookies and example secrets', () => {
   const result = environmentSchema.safeParse({
     ...base,
     APP_ENV: 'production',
-    SEED_DEMO: 'true',
     COOKIE_SECURE: 'false',
   });
   assert.equal(result.success, false);
   if (!result.success)
     assert.deepEqual(
       new Set(result.error.issues.map((issue) => issue.path[0])),
-      new Set(['COOKIE_SECURE', 'FRONTEND_URL', 'SEED_DEMO', 'JWT_ACCESS_SECRET']),
+      new Set(['COOKIE_SECURE', 'FRONTEND_URL', 'JWT_ACCESS_SECRET']),
     );
 });
 

@@ -22,14 +22,8 @@ export class ApiClient {
   private epoch = 0;
   private listener: SessionListener = () => {};
 
-  constructor(
-    private readonly transport: typeof fetch = (input, init) => fetch(input, init),
-    readonly demo = false,
-  ) {}
-
-  private get base() {
-    return this.demo ? '/demo-api/v1' : '/api/v1';
-  }
+  private readonly base = '/api/v1';
+  constructor(private readonly transport: typeof fetch = (input, init) => fetch(input, init)) {}
 
   onSessionChange(listener: SessionListener) {
     this.listener = listener;

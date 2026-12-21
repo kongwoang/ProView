@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 const base = process.env.SMOKE_API_URL || 'http://127.0.0.1:3001';
 const origin = process.env.FRONTEND_URL || 'http://localhost:3000';
-const demoPassword = process.env.DEMO_PASSWORD || 'ProViewDemo!2026';
+const testPassword = process.env.TEST_PASSWORD;
 let assertions = 0;
 let gradeEvidence;
 let gradeDraftId;
@@ -28,10 +28,10 @@ async function request(path, actor, method = 'GET', body, expected = 200, extraH
   return { data, cookie: response.headers.get('set-cookie')?.split(';')[0] };
 }
 const api = async (...args) => (await request(...args)).data;
-const login = async (identifier, password = demoPassword) =>
+const login = async (identifier, password = testPassword) =>
   request('/auth/login', null, 'POST', { identifier, password });
 await api('/me', null, 'GET', undefined, 401);
-await api('/auth/login', null, 'POST', { identifier: 'admin', password: demoPassword }, 403, {
+await api('/auth/login', null, 'POST', { identifier: 'admin', password: testPassword }, 403, {
   Origin: 'https://unauthorized.invalid',
 });
 const admin = (await login('admin')).data;
@@ -173,7 +173,7 @@ const submission = await api(
   { stageId: initialStage.id },
   201,
 );
-const pdf = await readFile(new URL('../apps/api/prisma/assets/demo-report.pdf', import.meta.url));
+const pdf = await readFile(new URL('../apps/api/test/report.pdf', import.meta.url));
 async function upload(path, actor) {
   const form = new FormData();
   form.append('file', new Blob([pdf], { type: 'application/pdf' }), 'acceptance.pdf');

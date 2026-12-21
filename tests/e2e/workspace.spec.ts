@@ -1,10 +1,10 @@
 import { test, expect, type Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
-function demoId(label: string) {
-  const d = createHash('sha256').update(`proview-demo:${label}`).digest('hex');
+function fixtureId(label: string) {
+  const d = createHash('sha256').update(`proview-fixture:${label}`).digest('hex');
   return `${d.slice(0, 8)}-${d.slice(8, 12)}-4${d.slice(13, 16)}-a${d.slice(17, 20)}-${d.slice(20, 32)}`;
 }
-const password = process.env.DEMO_PASSWORD ?? 'ProViewDemo!2026';
+const password = process.env.TEST_PASSWORD!;
 async function login(page: Page, identifier: string) {
   await page.goto('/login');
   await page.getByLabel('Email or username').fill(identifier);
@@ -113,7 +113,7 @@ test('student session refresh, role boundaries, PDF and no external runtime requ
   await expect(page.getByRole('heading', { name: 'Error 403', exact: true })).toBeVisible();
   await page.goto('/projects');
   await expect(page.getByRole('heading', { name: 'Author Console' })).toBeVisible();
-  await page.goto(`/submissions/${demoId('active-group-1-submission-1')}`);
+  await page.goto(`/submissions/${fixtureId('active-group-1-submission-1')}`);
   await expect(page.getByRole('tab', { name: /Document/ })).toBeVisible();
   await expect(page.locator('.pdf-viewer')).toBeVisible();
   await page.screenshot({ path: 'test-results/submission-desktop.png', fullPage: true });
@@ -193,7 +193,7 @@ test('instructor and administrator pages resolve real data', async ({ page }) =>
     .click();
   await expect(page).toHaveURL(/\/admin\/users\?search=administrator$/);
   await expect(page.getByLabel('Search users', { exact: true })).toHaveValue('administrator');
-  await expect(page.locator('tbody')).toContainText('Demo Administrator');
+  await expect(page.locator('tbody')).toContainText('Test Administrator');
   await page.goto('/dashboard');
   await expect(
     page.getByRole('heading', { name: 'Your Active Consoles', exact: true }),
@@ -201,7 +201,7 @@ test('instructor and administrator pages resolve real data', async ({ page }) =>
   await page.screenshot({ path: 'test-results/admin-desktop.png', fullPage: true });
   await page.locator('#active-consoles a[href="/admin/users"]').click();
   await expect(page.getByRole('heading', { name: 'User Accounts', exact: true })).toBeVisible();
-  await expect(page.locator('tbody')).toContainText('Demo Administrator');
+  await expect(page.locator('tbody')).toContainText('Test Administrator');
   await page.getByRole('link', { name: 'ProView home', exact: true }).click();
   await page.locator('#active-consoles a[href="/admin/audit"]').click();
   await expect(page.locator('tbody tr').first()).toBeVisible();
@@ -211,9 +211,9 @@ test('student uploads and explicitly submits an immutable PDF version through th
   page,
 }) => {
   await login(page, 'student10');
-  await page.goto(`/submissions/${demoId('active-group-4-submission-1')}`);
+  await page.goto(`/submissions/${fixtureId('active-group-4-submission-1')}`);
   await page.getByRole('button', { name: '↑ Upload revision' }).click();
-  await page.getByLabel('PDF document').setInputFiles('apps/api/prisma/assets/demo-report.pdf');
+  await page.getByLabel('PDF document').setInputFiles('apps/api/test/report.pdf');
   const changeNote = `Browser acceptance: preserved version history ${Date.now()}`;
   await page.getByLabel('What changed?').fill(changeNote);
   const uploaded = page.waitForResponse(
@@ -245,7 +245,7 @@ test('student uploads and explicitly submits an immutable PDF version through th
 });
 test('peer reviewer saves a collaborative rubric draft through the UI', async ({ page }) => {
   await login(page, 'student10');
-  await page.goto(`/reviews/${demoId('active-group-2-submission-1-assignment-4')}`);
+  await page.goto(`/reviews/${fixtureId('active-group-2-submission-1-assignment-4')}`);
   await expect(page.getByRole('heading', { name: 'Your review draft' })).toBeVisible();
   await page
     .getByLabel('Overall comments')
@@ -304,7 +304,7 @@ test('instructor saves and publishes a grade for the exact evidence through the 
   page,
 }) => {
   await login(page, 'instructor');
-  await page.goto(`/grading/${demoId('active-group-2-submission-2')}`);
+  await page.goto(`/grading/${fixtureId('active-group-2-submission-2')}`);
   await expect(page.getByRole('heading', { name: 'Instructor assessment' })).toBeVisible();
   const scores = page.locator('input[name^="score-"]');
   await expect(scores).toHaveCount(4);

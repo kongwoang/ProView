@@ -20,7 +20,6 @@ export const environmentSchema = z
     COOKIE_SECURE: booleanString.default(false),
     TRUST_PROXY: booleanString.default(false),
     ENABLE_API_DOCS: booleanString.default(false),
-    SEED_DEMO: booleanString.default(false),
     STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
     STORAGE_LOCAL_PATH: z.string().min(1).default('../../.data/files'),
     MAX_UPLOAD_BYTES: z.coerce
@@ -49,12 +48,6 @@ export const environmentSchema = z
           code: 'custom',
           path: ['FRONTEND_URL'],
           message: 'Production requires HTTPS',
-        });
-      if (env.SEED_DEMO)
-        context.addIssue({
-          code: 'custom',
-          path: ['SEED_DEMO'],
-          message: 'Demo seed forbidden in production',
         });
       if (/local|example|change.me/i.test(env.JWT_ACCESS_SECRET))
         context.addIssue({

@@ -25,7 +25,7 @@ async function actor(browser: Browser, username: string, origin: string) {
   page.on('dialog', (dialog) => dialog.accept('Browser lifecycle acceptance: verified conflict.'));
   await page.goto('/login');
   await page.getByLabel('Email or username').fill(username);
-  await page.getByLabel('Password', { exact: true }).fill('ProViewDemo!2026');
+  await page.getByLabel('Password', { exact: true }).fill(process.env.TEST_PASSWORD!);
   const session = await action(page, '/auth/login', 'POST', () =>
     page.getByRole('button', { name: 'Login to ProView', exact: true }).click(),
   );
@@ -98,7 +98,7 @@ async function openSubmission(page: Page, title: string, stage: string) {
 }
 async function upload(page: Page, id: string, note: string) {
   await page.getByRole('button', { name: /Upload revision/ }).click();
-  await page.getByLabel('PDF document').setInputFiles('apps/api/prisma/assets/demo-report.pdf');
+  await page.getByLabel('PDF document').setInputFiles('apps/api/test/report.pdf');
   await page.getByLabel('What changed?').fill(note);
   const result = await action(page, `/submissions/${id}/versions`, 'POST', () =>
     page.getByRole('button', { name: 'Upload PDF', exact: true }).click(),

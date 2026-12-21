@@ -13,7 +13,6 @@ import { ErrorState } from './ui';
 import { ProViewBrand } from './proview-brand';
 import { WorkspaceFooter } from './workspace-footer';
 import { Banner, BannerProvider } from './banner';
-import { DemoBar } from './demo';
 import { Icon } from './icon';
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -35,8 +34,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => {
-    if (!loading && !user) router.replace(api.demo ? '/demo' : '/login');
-  }, [loading, user, router, api.demo]);
+    if (!loading && !user) router.replace('/login');
+  }, [loading, user, router]);
   useEffect(() => {
     setExpanded(false);
     setMenuOpen(false);
@@ -78,8 +77,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     setLogoutError(null);
     try {
       await logout();
-      if (api.demo) window.location.replace('/demo');
-      else router.replace('/login');
+      router.replace('/login');
     } catch (error) {
       setLogoutError(error);
     } finally {
@@ -200,7 +198,6 @@ export function AppShell({ children }: { children: ReactNode }) {
               </nav>
             </div>
           </header>
-          {api.demo && <DemoBar username={user.username} />}
           <Banner link={bannerLink} />
           <div className="main-column">
             <main id="main-content" className="main-content">
