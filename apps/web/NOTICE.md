@@ -8,8 +8,7 @@ Copyright © 2019–2026 OpenReview. Licensed under AGPL-3.0-or-later; see
 
 ProView changes made from 2026-10-07: course-project workflows, local account
 authentication and API transport, accessible components, branding, navigation,
-and removal of conference services. Detailed provenance and modifications are in
-`docs/upstream-openreview.md` and `docs/openreview-adaptation.md` at the repository root.
+and removal of conference services. See the [source and adaptation inventory](../../docs/frontend-source.md).
 
 Corresponding frontend source: `/source/frontend.tar.gz` on the running service,
 with build instructions in `docs/frontend-source.md` inside the archive.

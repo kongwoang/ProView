@@ -1,5 +1,7 @@
 # Running the tests
 
+The `acceptance/` suites exercise the HTTP API. The `e2e/` scenarios drive Chromium, and `infra/` covers containers, offline operation and backup recovery. Unit tests live beside their applications.
+
 Use a disposable PostgreSQL database and a separate file directory. The acceptance tests create users, change grades and publish reports. Stop any local ProView servers on ports 3000 and 3001.
 
 Start with the dependencies and database service from the [quick start](../README.md#quick-start). The commands below create a fresh test database in the default Compose service. Choose another database name if `proview_test` already exists.
@@ -25,4 +27,4 @@ The fixtures require an empty database ending in `_test`, `APP_ENV=test` and a p
 
 The acceptance runner starts the built API and web server. It checks permissions, reviewer conflicts, feedback visibility and grading over HTTP, then runs the full course lifecycle in Chromium. Set `ACCEPTANCE_SUITE` to `courses`, `grading`, `feedback`, `reviews` or `browser` to run a single suite.
 
-The [CI workflow](../.github/workflows/ci.yml) also exercises Docker Compose, private MinIO storage and [backup recovery](backup-recovery.md).
+The [CI workflow](../.github/workflows/ci.yml) also exercises Docker Compose, private MinIO storage and [backup recovery](../docs/backup-recovery.md).

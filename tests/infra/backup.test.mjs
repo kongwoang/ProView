@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { objectPath, validateManifest } from './backup.mjs';
+import { objectPath, validateManifest } from '../../scripts/backup.mjs';
 
 const manifest = () => ({
   format: 1,

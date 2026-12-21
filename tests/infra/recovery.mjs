@@ -4,10 +4,10 @@ import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { objectPath, validateManifest } from './backup.mjs';
+import { objectPath, validateManifest } from '../../scripts/backup.mjs';
 
 if (!['local', 'test'].includes(process.env.APP_ENV)) throw new Error('Test environment required');
-const root = resolve(import.meta.dirname, '..');
+const root = resolve(import.meta.dirname, '../..');
 const require = createRequire(resolve(root, 'apps/api/package.json'));
 const { Client } = require('pg');
 const {

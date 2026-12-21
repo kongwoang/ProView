@@ -31,7 +31,7 @@ ProView helps instructors run project courses from the first proposal to the fin
 Use Node.js 24, pnpm 10.34.6 and Docker Compose for PostgreSQL. Run these commands in Bash or Zsh.
 
 ```sh
-git clone --branch final https://github.com/kongwoang/ProView.git
+git clone https://github.com/kongwoang/ProView.git
 cd ProView
 cp .env.example .env
 pnpm install --frozen-lockfile
@@ -63,7 +63,7 @@ pnpm check       # Lint, type-check, test and build
 pnpm api:check   # Check the OpenAPI document and generated types
 ```
 
-[Local API docs](http://localhost:3001/api/docs) · [Permissions](docs/authorization.md) · [Testing](docs/testing.md) · [Deployment](docs/architecture.md#deployment) · [Backups](docs/backup-recovery.md)
+[Local API docs](http://localhost:3001/api/docs) · [Permissions](docs/authorization.md) · [Testing](tests) · [Deployment](docs/architecture.md#deployment) · [Backups](docs/backup-recovery.md)
 
 ## Attribution
 

@@ -56,22 +56,22 @@ export FRONTEND_URL=http://localhost:8080
 export WEB_TEST_URL=http://localhost:8080
 export APP_ENV=test
 export DATABASE_URL=postgresql://proview:container_test@127.0.0.1:5432/proview_test?schema=public
-node scripts/acceptance-courses-submissions.mjs
+node tests/acceptance/courses.mjs
 compose restart api
 compose up -d --wait api
-node scripts/acceptance-auth-grading-archive.mjs
+node tests/acceptance/grading.mjs
 compose restart api
 compose up -d --wait api
 RUN_HTTP_TESTS=true pnpm --filter @proview/api exec node --import tsx --test test/review-http.test.ts
 compose restart api
 compose up -d --wait api
-pnpm exec playwright test --grep-invert '@lifecycle|instructor saves and publishes a grade' --output=test-results/focused
+pnpm test:e2e --grep-invert '@lifecycle|instructor saves and publishes a grade' --output=test-results/focused
 compose restart api
 compose up -d --wait api
-pnpm exec playwright test --grep 'instructor saves and publishes a grade' --output=test-results/focused-grading
+pnpm test:e2e --grep 'instructor saves and publishes a grade' --output=test-results/focused-grading
 compose restart api
 compose up -d --wait api
-pnpm exec playwright test --grep '@lifecycle' --output=test-results/lifecycle
+pnpm test:e2e --grep '@lifecycle' --output=test-results/lifecycle
 PROVIEW_VERIFY_PRIVATE_STATUS=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9000/proview-private/fixtures/active-group-1-submission-1-v1.pdf)
 [[ "$PROVIEW_VERIFY_PRIVATE_STATUS" == 403 ]]
 # Freeze workers and writes during the recovery comparison; use a new DB/bucket.

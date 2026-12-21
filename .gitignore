@@ -22,3 +22,4 @@ test-results/
 /apps/web/public/source/
 /artifacts/
 /.drawio-tmp/
+/apps/web/next-env.d.ts

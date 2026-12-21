@@ -2,7 +2,7 @@
 //   - peerFeedbackMode COMMENTS_ONLY: peer groups write comments, never scores
 //   - feedbackAudience OFFERING_MEMBERS: released feedback readable by classmates
 // Run against an isolated, seeded database (never production):
-//   SMOKE_API_URL=http://127.0.0.1:3011 FRONTEND_URL=http://localhost:3010 node scripts/acceptance-peer-feedback.mjs
+//   SMOKE_API_URL=http://127.0.0.1:3011 FRONTEND_URL=http://localhost:3010 pnpm test:acceptance:feedback
 import assert from 'node:assert/strict';
 
 if (process.env.APP_ENV === 'production') throw new Error('Never run acceptance in production.');
