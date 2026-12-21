@@ -1,6 +1,10 @@
 packages:
   - apps/*
 
+saveExact: true
+engineStrict: true
+strictPeerDependencies: true
+
 onlyBuiltDependencies:
   - '@nestjs/core'
   - '@prisma/client'

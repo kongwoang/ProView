@@ -41,7 +41,6 @@ try {
     'package.json',
     'pnpm-lock.yaml',
     'pnpm-workspace.yaml',
-    '.npmrc',
     'apps/eslint.config.mjs',
     'apps/tsconfig.base.json',
     'scripts/start-web.mjs',
