@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="440" viewBox="0 0 600 440" fill="none">
+  <defs>
+    <linearGradient id="paper" x2=".3" y2="1">
+      <stop stop-color="#fff"/><stop offset="1" stop-color="#e3eaff"/>
+    </linearGradient>
+    <linearGradient id="blue" x2=".8" y2="1">
+      <stop stop-color="#68e5ff"/><stop offset=".54" stop-color="#3287ff"/><stop offset="1" stop-color="#3441e1"/>
+    </linearGradient>
+    <linearGradient id="violet" x2=".5" y2="1">
+      <stop stop-color="#cfadff"/><stop offset=".48" stop-color="#896aff"/><stop offset="1" stop-color="#4f35d7"/>
+    </linearGradient>
+    <linearGradient id="aqua" x2=".6" y2="1">
+      <stop stop-color="#60ffe0"/><stop offset="1" stop-color="#00a4a3"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#49baff" stop-opacity=".65"/><stop offset=".45" stop-color="#cac8ff" stop-opacity=".12"/><stop offset="1" stop-color="#bf91ff" stop-opacity=".65"/>
+    </linearGradient>
+    <filter id="shadow" x="-40%" y="-60%" width="190%" height="240%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="14" stdDeviation="13" flood-color="#020f41" flood-opacity=".35"/>
+    </filter>
+    <path id="spark" fill="currentColor" d="M0-16Q2-2 15 0Q2 2 0 16Q-2 2-15 0Q-2-2 0-16Z"/>
+  </defs>
+  <g stroke="url(#rim)" stroke-width="1.4" transform="rotate(-25 303 215)">
+    <ellipse cx="303" cy="215" rx="305" ry="113"/>
+    <ellipse cx="303" cy="215" rx="320" ry="135" opacity=".54"/>
+  </g>
+  <use href="#spark" transform="translate(76 93) scale(.86)" color="#88d5ff"/>
+  <use href="#spark" transform="translate(552 182)" color="#c4beff"/>
+  <use href="#spark" transform="translate(128 357) scale(.54)" color="#e2f9ff"/>
+  <use href="#spark" transform="translate(406 408) scale(.51)" color="#b6d9ff"/>
+  <circle cx="516" cy="72" r="4" fill="#98e6ff"/>
+  <circle cx="121" cy="123" r="3" fill="#b3e2ff"/>
+  <circle cx="72" cy="355" r="5" fill="#4db9ff"/>
+  <g filter="url(#shadow)" stroke-width="2">
+    <rect x="177" y="66" width="251" height="302" rx="22" transform="rotate(-12 303 217)" fill="url(#blue)" stroke="#99ddff"/>
+    <rect x="188" y="67" width="251" height="302" rx="22" transform="rotate(15 313 218)" fill="url(#violet)" stroke="#b49dff"/>
+  </g>
+  <g transform="translate(176 46) rotate(5 128 163)">
+    <rect width="260" height="326" rx="22" y="6" fill="#91acf5" filter="url(#shadow)"/>
+    <rect width="260" height="326" rx="22" fill="url(#paper)" stroke="#fff" stroke-width="2"/>
+    <rect x="26" y="24" width="36" height="36" rx="10" fill="url(#blue)"/>
+    <path d="M36 50v-6m8 6V34m8 16V39" stroke="white" stroke-width="4" stroke-linecap="round"/>
+    <g font-family="Arial, sans-serif" font-weight="700">
+      <text x="74" y="47" letter-spacing="1.3" fill="#4c63b0" font-size="13">IT3120E</text>
+      <text x="26" y="94" textLength="190" lengthAdjust="spacingAndGlyphs" fill="#142b62" font-size="22">Campus Resource</text>
+      <text x="26" y="120" fill="#142b62" font-size="22">Booking</text>
+    </g>
+    <path d="M30 147h191m-191 17h162m-162 53h198M30 234h165m-165 18h117" stroke="#bdcffb" stroke-width="8" stroke-linecap="round"/>
+    <rect x="22" y="177" width="213" height="28" rx="6" fill="#ffe297"/>
+    <path d="M31 191h185" stroke="#d9962b" stroke-width="7" stroke-linecap="round"/>
+    <rect x="26" y="282" width="86" height="15" rx="7.5" fill="#6288f6"/>
+  </g>
+  <g font-family="Arial, sans-serif" font-size="18" fill="#12295a">
+    <g transform="translate(10 190) rotate(-4 114 53)" filter="url(#shadow)">
+      <path d="M18 0h199q18 0 18 18v75q0 18-18 18h-17l-1 15q0 6-6 2l-23-17H18Q0 111 0 93V18Q0 0 18 0Z" fill="white"/>
+      <circle cx="31" cy="28" r="16" fill="url(#blue)"/>
+      <path d="M22 25a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v5a4 4 0 0 1-4 4h-6l-5 4v-4a4 4 0 0 1-3-4z" fill="#fff"/>
+      <path d="M27 27.5h.1m3.8 0h.1m4 0h.1" stroke="#3185ff" stroke-width="2" stroke-linecap="round"/>
+      <text x="56" y="34" font-size="16" font-weight="700" fill="#1b5ce2">Reviewer</text>
+      <text x="18" y="67" textLength="190" lengthAdjust="spacingAndGlyphs">Can two bookings meet</text>
+      <text x="18" y="91">at 10 AM?</text>
+    </g>
+    <g transform="translate(342 251) rotate(3 120 54)" filter="url(#shadow)">
+      <path d="M18 0h12v-13q0-6 6-2L57 0h168q18 0 18 18v74q0 18-18 18H18Q0 110 0 92V18Q0 0 18 0Z" fill="#fff"/>
+      <circle cx="31" cy="28" r="16" fill="url(#violet)"/>
+      <path d="m23 28 7-6v4q9-1 10 9-4-5-10-4v4z" fill="#fff"/>
+      <text x="56" y="34" font-size="16" font-weight="700" fill="#6641d1">Authors</text>
+      <text x="18" y="67" textLength="201" lengthAdjust="spacingAndGlyphs">Yes. We added test B-03</text>
+      <text x="18" y="91">to cover that case.</text>
+    </g>
+  </g>
+  <g transform="translate(446 95)" filter="url(#shadow)">
+    <circle cy="4" r="38" fill="#0777a6"/>
+    <circle r="38" fill="url(#aqua)" stroke="#acfff2" stroke-width="2"/>
+    <path d="M-16 0l11 11L17-11" stroke="white" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>
