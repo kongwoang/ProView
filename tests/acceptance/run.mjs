@@ -77,15 +77,9 @@ async function withApi(label, action) {
     log.end();
   }
 }
-await withApi('courses', () =>
-  execute(process.execPath, ['scripts/acceptance-courses-submissions.mjs']),
-);
-await withApi('grading', () =>
-  execute(process.execPath, ['scripts/acceptance-auth-grading-archive.mjs']),
-);
-await withApi('feedback', () =>
-  execute(process.execPath, ['scripts/acceptance-peer-feedback.mjs']),
-);
+await withApi('courses', () => execute(process.execPath, ['tests/acceptance/courses.mjs']));
+await withApi('grading', () => execute(process.execPath, ['tests/acceptance/grading.mjs']));
+await withApi('feedback', () => execute(process.execPath, ['tests/acceptance/feedback.mjs']));
 await withApi('reviews', () =>
   execute(
     'pnpm',
@@ -121,7 +115,7 @@ async function browserChecks(args) {
       await setTimeout(100);
     }
     if (!ready) throw new Error('Web readiness timeout');
-    await execute('pnpm', ['exec', 'playwright', 'test', ...args]);
+    await execute('pnpm', ['test:e2e', ...args]);
   } finally {
     await stop(web);
     webLog.end();

@@ -6,7 +6,7 @@ from reportlab.lib.utils import simpleSplit
 from reportlab.pdfgen.canvas import Canvas
 
 out = Path(__file__).resolve().parents[2] / 'apps/api/prisma/assets/classroom'
-out.mkdir(exist_ok=True)
+out.mkdir(parents=True, exist_ok=True)
 projects = {
  'active': ('IT3120E', [
  ('Campus Resource Booking','Students often arrive at a project room only to find a second group holding the same slot. The proposed service keeps one shared schedule for room owners and student teams.',

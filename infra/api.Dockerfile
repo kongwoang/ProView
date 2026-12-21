@@ -3,7 +3,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-cert
 RUN npm install --global pnpm@10.34.6
 WORKDIR /app
 ENV DATABASE_URL=postgresql://build:build@localhost:5432/build?schema=public
-COPY . .
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY apps/tsconfig.base.json ./apps/tsconfig.base.json
+COPY apps/api ./apps/api
 RUN pnpm install --frozen-lockfile
 RUN pnpm db:generate && pnpm --filter @proview/api build
 

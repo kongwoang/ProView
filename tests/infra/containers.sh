@@ -47,28 +47,38 @@ compose run --rm api node scripts/prisma.cjs migrate deploy
 compose run --rm -e SEED_DEMO=true api node scripts/prisma.cjs db seed
 compose run --rm -e SEED_DEMO=true api node scripts/prisma.cjs db seed
 compose up -d --wait api web proxy
+# Build the classroom from the same API revision and verify its generated inputs.
+api_image=$(docker inspect --format '{{.Config.Image}}' "$(compose ps -q api)")
+docker build --build-arg API_IMAGE="$api_image" -t "$PROVIEW_VERIFY_PROJECT-classroom" -f infra/classroom/Dockerfile .
+docker run --rm "$PROVIEW_VERIFY_PROJECT-classroom" node -e '
+  const fs = require("node:fs");
+  const dir = "prisma/assets/classroom";
+  const projects = JSON.parse(fs.readFileSync(dir + "/projects.json", "utf8"));
+  if (!projects.active?.length || fs.readdirSync(dir).filter(p => p.endsWith(".pdf")).length !== 18)
+    throw Error("Incomplete classroom reports");
+'
 export SMOKE_API_URL=http://127.0.0.1:8080
 export API_TEST_URL=http://127.0.0.1:8080/api/v1
 export FRONTEND_URL=http://localhost:8080
 export WEB_TEST_URL=http://localhost:8080
 export APP_ENV=test
 export DATABASE_URL=postgresql://proview:container_test@127.0.0.1:5432/proview?schema=public
-node scripts/acceptance-courses-submissions.mjs
+node tests/acceptance/courses.mjs
 compose restart api
 compose up -d --wait api
-node scripts/acceptance-auth-grading-archive.mjs
+node tests/acceptance/grading.mjs
 compose restart api
 compose up -d --wait api
 RUN_HTTP_TESTS=true pnpm --filter @proview/api exec node --import tsx --test test/review-http.test.ts
 compose restart api
 compose up -d --wait api
-pnpm exec playwright test --grep-invert '@lifecycle|instructor saves and publishes a grade' --output=test-results/focused
+pnpm test:e2e --grep-invert '@lifecycle|instructor saves and publishes a grade' --output=test-results/focused
 compose restart api
 compose up -d --wait api
-pnpm exec playwright test --grep 'instructor saves and publishes a grade' --output=test-results/focused-grading
+pnpm test:e2e --grep 'instructor saves and publishes a grade' --output=test-results/focused-grading
 compose restart api
 compose up -d --wait api
-pnpm exec playwright test --grep '@lifecycle' --output=test-results/lifecycle
+pnpm test:e2e --grep '@lifecycle' --output=test-results/lifecycle
 PROVIEW_VERIFY_PRIVATE_STATUS=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9000/proview-private/demo/active-group-1-submission-1-v1.pdf)
 [[ "$PROVIEW_VERIFY_PRIVATE_STATUS" == 403 ]]
 # Freeze workers and writes during the recovery comparison; use a new DB/bucket.
@@ -83,4 +93,4 @@ export S3_ACCESS_KEY_ID=proview_storage
 export S3_SECRET_ACCESS_KEY=container_test_storage_password
 export S3_FORCE_PATH_STYLE=true
 pnpm test:backup
-echo 'PASS production API/web/PostgreSQL/Nginx/MinIO containers, S3 PDFs and denied anonymous object access.'
+echo 'PASS production API/web/PostgreSQL/Caddy/MinIO containers, S3 PDFs and denied anonymous object access.'

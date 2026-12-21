@@ -20,3 +20,8 @@ test-results
 artifacts
 .drawio-tmp
 apps/web/public/source
+
+apps/api/test
+tests
+apps/web/next-env.d.ts
+apps/api/prisma/assets/classroom

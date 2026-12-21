@@ -22,3 +22,5 @@ test-results/
 /apps/web/public/source/
 /artifacts/
 /.drawio-tmp/
+/apps/web/next-env.d.ts
+/apps/api/prisma/assets/classroom/

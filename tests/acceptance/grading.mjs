@@ -173,7 +173,9 @@ const submission = await api(
   { stageId: initialStage.id },
   201,
 );
-const pdf = await readFile(new URL('../apps/api/prisma/assets/demo-report.pdf', import.meta.url));
+const pdf = await readFile(
+  new URL('../../apps/api/prisma/assets/demo-report.pdf', import.meta.url),
+);
 async function upload(path, actor) {
   const form = new FormData();
   form.append('file', new Blob([pdf], { type: 'application/pdf' }), 'acceptance.pdf');

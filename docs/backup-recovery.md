@@ -25,12 +25,12 @@ pnpm backup:verify /protected-backups/proview-2026-10-08
 
 Restore validates the entire bundle before writing anything, uploads/copies immutable objects, then runs `pg_restore --single-transaction --exit-on-error`. It compares every public table count/content fingerprint and file metadata/parent-version relationship with the captured snapshot, then reads every restored PDF and checks size/SHA-256. Verification is read-only and expects the target to remain frozen. If restoration fails, preserve diagnostics and retry using new empty resources; a partially populated target is intentionally not overwritten.
 
-Use the application release that created the backup. After exact restoration is verified, apply newer migrations deliberately before startup, configure the selected private storage, and run health/login/authorized PDF/grade/archive checks. Verification against the old manifest is expected to differ after migrations or new writes. Set production secrets/TLS independently; never copy a demo environment into deployment.
+Use the application release that created the backup. After exact restoration is verified, apply newer migrations deliberately before startup, configure the selected private storage, and run health/login/authorized PDF/grade/archive checks. Verification against the old manifest is expected to differ after migrations or new writes. Set production secrets/TLS independently; keep test settings separate.
 
 ## Automated recovery rehearsal
 
 ```sh
-# Only APP_ENV=local/test; source must be a disposable migrated/seeded DB.
+# Only APP_ENV=local/test; source must be a disposable test database with fixtures.
 # Stop source API/workers to make the post-restore full-data comparison stable.
 pnpm test:backup
 ```

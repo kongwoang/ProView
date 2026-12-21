@@ -63,7 +63,7 @@ pnpm check       # Lint, type-check, test and build
 pnpm api:check   # Compare the OpenAPI document and generated types with the API
 ```
 
-[Architecture](docs/architecture.md) · [Permissions](docs/authorization.md) · [End-to-end tests](docs/testing.md) · [Backup and recovery](docs/backup-recovery.md)
+[Architecture](docs/architecture.md) · [Permissions](docs/authorization.md) · [Testing](tests) · [Backup and recovery](docs/backup-recovery.md)
 
 ## Attribution
 
