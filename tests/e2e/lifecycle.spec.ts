@@ -42,10 +42,15 @@ async function nav(page: Page, path: string) {
   await page.locator(`#active-consoles a[href="${path}"]`).click();
   await expect(page).toHaveURL((url) => url.pathname === path, { timeout: 30_000 });
 }
-async function offering(page: Page, id: string, semester: string) {
-  await nav(page, '/courses');
+async function openOffering(page: Page, id: string, semester: string) {
+  // The POST completes before the form collapses and the directory refreshes.
+  // Wait for this unique semester to replace the previous results before clicking.
+  await expect(page.getByRole('button', { name: 'Create offering', exact: true })).toBeHidden();
   await page.getByLabel('Search courses', { exact: true }).fill(semester);
-  await page.locator(`a[href="/offerings/${id}"]`).first().click();
+  const results = page.locator('.venue-directory > li');
+  await expect(results).toHaveCount(1);
+  await results.locator(`a[href="/offerings/${id}"]`).click();
+  await expect(page).toHaveURL((url) => url.pathname === `/offerings/${id}`);
 }
 async function project(page: Page, title: string) {
   await nav(page, '/projects');
@@ -172,8 +177,7 @@ test('@lifecycle instructor setup → proposal versions → assignment/COI → a
     );
     expect(created.timezone).toBe(offeringZone);
     expect(created.termStartAt).toBe(expectedTermStart);
-    await p.getByLabel('Search courses', { exact: true }).fill(semester);
-    await p.locator(`a[href="/offerings/${created.id}"]`).first().click();
+    await openOffering(p, created.id, semester);
     await p.getByRole('tab', { name: 'Stages & rubrics', exact: true }).click();
     for (const stage of ['Proposal', 'Final Report']) {
       await p
@@ -422,7 +426,8 @@ test('@lifecycle instructor setup → proposal versions → assignment/COI → a
     );
     await grade(p, created.id, titles[0], 'Final Report');
     await expect(p.getByText('12.5%', { exact: false })).toBeVisible();
-    await offering(p, created.id, semester);
+    await nav(p, '/courses');
+    await openOffering(p, created.id, semester);
     await p.getByRole('tab', { name: 'Settings', exact: true }).click();
     await p.getByLabel('Status', { exact: true }).selectOption('CLOSED');
     await action(p, `/offerings/${created.id}`, 'PATCH', () =>
@@ -454,8 +459,7 @@ test('@lifecycle instructor setup → proposal versions → assignment/COI → a
     const later = await action(p, '/offerings', 'POST', () =>
       p.getByRole('button', { name: 'Create offering', exact: true }).click(),
     );
-    await p.getByLabel('Search courses', { exact: true }).fill(`${semester}-later`);
-    await p.locator(`a[href="/offerings/${later.id}"]`).first().click();
+    await openOffering(p, later.id, `${semester}-later`);
     await p.getByRole('tab', { name: 'Groups', exact: true }).click();
     await expect(p.getByRole('heading', { name: 'No groups yet', exact: true })).toBeVisible();
     await p.getByRole('tab', { name: 'Roster', exact: true }).click();
