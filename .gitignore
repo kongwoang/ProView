@@ -14,10 +14,11 @@ coverage/
 playwright-report/
 test-results/
 *.log
-!docs/evidence/upstream-*.log
 *.tsbuildinfo
 /storage/
 /uploads/
 .data/
 .runtime/
 /apps/web/public/source/
+/artifacts/
+/.drawio-tmp/

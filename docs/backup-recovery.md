@@ -1,6 +1,6 @@
 # Backup and recovery
 
-Run from the repository root with installed workspace dependencies. These tools do not load `.env`; provide the exact database/storage configuration through a protected process environment. PostgreSQL17 client tools (`pg_dump`, `pg_restore`) must match or support the server version. Optional `PG_DUMP`/`PG_RESTORE` select executable paths. `BACKUP_POSTGRES_CONTAINER` uses those tools inside the selected PostgreSQL Docker container; dump/restore bytes travel through streams, never container filesystem paths. Credentials are environment variables and are not placed in command arguments or manifests.
+Run from the repository root with installed workspace dependencies. These tools do not load `.env`; provide the exact database/storage configuration through a protected process environment. PostgreSQL 17 client tools (`pg_dump`, `pg_restore`) must match or support the server version. Optional `PG_DUMP`/`PG_RESTORE` select executable paths. `BACKUP_POSTGRES_CONTAINER` uses those tools inside the selected PostgreSQL Docker container; dump/restore bytes travel through streams, never container filesystem paths. Credentials are environment variables and are not placed in command arguments or manifests.
 
 ## Create a complete bundle
 
@@ -35,4 +35,4 @@ Use the application release that created the backup. After exact restoration is 
 pnpm test:backup
 ```
 
-The harness creates a random isolated database and local directory or private S3 bucket, restores a real bundle, verifies all table/version/PDF evidence, rejects a second restore to an occupied DB, rejects corrupted PDF bytes, and detects a missing restored object. It deletes only the resources it created and removes private dump bundles before CI artifact collection. Native CI exercises local storage with PostgreSQL17 container tools; container CI exercises MinIO/S3 after stopping application writes. These rehearsals test the software recovery procedure, not operator scheduling, retention or disaster recovery on an external host.
+The harness creates a random isolated database and local directory or private S3 bucket, restores a real bundle, verifies all table/version/PDF evidence, rejects a second restore to an occupied DB, rejects corrupted PDF bytes, and detects a missing restored object. It deletes only the resources it created and removes private dump bundles before CI artifact collection. Native CI exercises local storage with PostgreSQL 17 container tools; container CI exercises MinIO/S3 after stopping application writes. These rehearsals test the software recovery procedure, not operator scheduling, retention or disaster recovery on an external host.

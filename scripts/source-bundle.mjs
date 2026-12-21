@@ -63,7 +63,6 @@ try {
     'apps/web/lib',
     'apps/web/providers',
     'apps/web/tests',
-    'apps/web/upstream',
     'apps/web/public/brand',
     'apps/web/public/fonts',
   ])
