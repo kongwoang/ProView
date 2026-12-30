@@ -1,6 +1,6 @@
 # ProView · Browser demo
 
-**[Open the sample classroom ↗](https://kongwoang.github.io/ProView/)**
+**[Open the sample classroom ↗](https://proview.hoangpc.io.vn/)**
 
 Choose a role to explore a course. As **Instructor**, publish the draft grade for *Bicycle Rental Ledger*. Switch to **Student author** and open **My grade** to see what changed. As **Peer reviewer**, open a PDF and finish a review. Choose **Administrator** to explore accounts and course offerings.
 
